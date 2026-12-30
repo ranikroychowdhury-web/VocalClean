@@ -2205,7 +2205,7 @@ if (btnPresetZeroNoise) {
     btnPresetZeroNoise.classList.add("is-applied");
     if (rackStatusSub) {
       rackStatusSub.textContent =
-        "Default Studio Narration (Zero Noise) active — 85Hz 18dB/oct HPF, RNNoise AI, De-Echo/Reverb 45%, -44dB 4:1 gate, -14.0 LUFS.";
+        "Default Studio Narration (Zero Noise) active — 75Hz HPF, RNNoise AI, 10ms lookahead -52dB gate, HD vocal detail, -14.0 LUFS.";
     }
     if (previewPanel) {
       previewPanel.updateRackLive(effectsRack);
@@ -2213,7 +2213,7 @@ if (btnPresetZeroNoise) {
     }
 
     showToast(
-      "Studio Narration Zero Noise preset selected: 85 Hertz 18 dB per octave high-pass filter, RNNoise AI neural denoiser, De-Echo and De-Reverb at 45 percent, tight minus 44 dB 4 to 1 soft gate, dynamic de-mud and tone EQ, 6 dB dynamic de-esser, dual-stage 2.5 to 1 and 4 to 1 compression, and minus 14 LUFS target."
+      "Studio Narration Zero Noise preset selected: 75 Hertz 12 dB per octave filter, RNNoise AI neural denoiser, 10 millisecond lookahead minus 52 dB 2.5 to 1 soft gate with 3, 120, and 180 millisecond timing, HD vocal detail EQ and 10 percent exciter, smart 4.5 dB de-esser, gentle 2 to 1 opto leveler, and minus 14 LUFS target."
     );
   });
 }
@@ -2444,7 +2444,7 @@ btnResetRack.addEventListener("click", () => {
   nrProcessToggle.setAttribute("aria-checked", "true");
   if (rackStatusSub) {
     rackStatusSub.textContent =
-      "Default Studio Narration (Zero Noise) active — 85Hz 18dB/oct HPF, RNNoise AI, De-Echo/Reverb 45%, -44dB 4:1 gate, -14.0 LUFS.";
+      "Default Studio Narration (Zero Noise) active — 75Hz HPF, RNNoise AI, 10ms lookahead -52dB gate, HD vocal detail, -14.0 LUFS.";
   }
   engine.setRack(effectsRack, { rebuild: true });
   renderEffectsRack();
@@ -2848,7 +2848,7 @@ async function runStudioZeroNoisePipeline({ triggerSource = "simple" } = {}) {
   if (spinnerSimpleClean) spinnerSimpleClean.hidden = false;
 
   if (simpleProgressBox) simpleProgressBox.hidden = false;
-  if (simpleProgressText) simpleProgressText.textContent = "Stage 1: 85 Hz (18 dB/oct) sub-rumble filter… 5%";
+  if (simpleProgressText) simpleProgressText.textContent = "Step 1: 75 Hz (12 dB/oct) sub-rumble filter… 5%";
   if (simpleProgressBar) simpleProgressBar.style.width = "5%";
   if (simpleProgressTrack) simpleProgressTrack.setAttribute("aria-valuenow", "5");
   if (simpleModeStatus) {
@@ -2911,64 +2911,65 @@ async function runStudioZeroNoisePipeline({ triggerSource = "simple" } = {}) {
 
     let tonedBuf = null;
     let usedFallback = false;
-    let gateLabel = "-44 dB (4:1)";
+    let gateLabel = "-52 dB (2.5:1, 10ms LA)";
     let engineLabel = "RNNoise WASM AI";
 
-    // PRIMARY PATH: Top-Level 8-Stage Broadcast Mastering Chain
+    // PRIMARY PATH: Zero-Cut Lookahead Gate + HD Vocal Detail Chain
     try {
-      // Stage 1: Sub-Rumble High-Pass Filter (85 Hz, 18 dB/oct) before AI processing
-      const hp85Buf = ctx.createBuffer(
+      // High-Pass / Low-Cut Filter: 75 Hz (12 dB/oct) before RNNoise AI
+      const hp75Buf = ctx.createBuffer(
         baseBuffer.numberOfChannels,
         baseBuffer.length,
         baseBuffer.sampleRate
       );
       for (let c = 0; c < baseBuffer.numberOfChannels; c++) {
-        const filtered = applyHighpass18dB(
+        const filtered = applyHighpass12dB(
           baseBuffer.getChannelData(c),
           STUDIO_ZERO_NOISE_NR.preHighpassHz,
           baseBuffer.sampleRate
         );
-        hp85Buf.getChannelData(c).set(filtered);
+        hp75Buf.getChannelData(c).set(filtered);
       }
       preHpBakedIn = true;
 
-      // Stage 2: RNNoise AI Neural Denoiser (48 kHz, 480-sample / 10 ms frames in Web Worker)
-      setSimpleProgress(10, "Stage 2: RNNoise AI neural denoiser (48 kHz WASM)");
-      const aiRes = await runRnnoiseNeuralPassAsync(hp85Buf, {
+      // RNNoise AI Neural Denoiser (48 kHz, 480-sample / 10 ms frames in Web Worker)
+      setSimpleProgress(10, "RNNoise AI neural denoiser (48 kHz WASM)");
+      const aiRes = await runRnnoiseNeuralPassAsync(hp75Buf, {
         signal: controller.signal,
         onProgress: ({ percent }) => {
-          setSimpleProgress(10 + percent * 0.56, "Stage 2: RNNoise AI neural denoiser");
+          setSimpleProgress(10 + percent * 0.56, "RNNoise AI neural denoiser");
         },
       });
       engineLabel = aiRes.engine || "RNNoise WASM AI";
 
-      // Stage 3: De-Echo & De-Reverb Tightening (default 45%)
+      // De-Echo & De-Reverb (default 45%)
       const gateChannels = Array.from({ length: aiRes.buffer.numberOfChannels }, (_, c) =>
         new Float32Array(aiRes.buffer.getChannelData(c))
       );
       if (aiEchoEnabled && aiEchoStrength > 0) {
-        setSimpleProgress(66, `Stage 3: De-Echo tightening (${aiEchoStrength}%)`);
+        setSimpleProgress(66, `De-Echo tightening (${aiEchoStrength}%)`);
         await applyDeEchoAsync(gateChannels, aiRes.buffer.sampleRate, aiEchoStrength, {
           signal: controller.signal,
         });
       }
       if (aiReverbEnabled && aiReverbStrength > 0) {
-        setSimpleProgress(70, `Stage 3: De-Reverb tightening (${aiReverbStrength}%)`);
+        setSimpleProgress(70, `De-Reverb tightening (${aiReverbStrength}%)`);
         await applyDeReverbAsync(gateChannels, aiRes.buffer.sampleRate, aiReverbStrength, {
           signal: controller.signal,
         });
       }
 
-      // Stage 4: Tight Studio Soft Noise Gate (-44 dB, 4:1, 5ms atk / 25ms hold / 65ms rel)
-      setSimpleProgress(75, "Stage 4: Tight studio soft noise gate (-44 dB, 4:1)");
+      // Zero-Cut Soft Noise Gate: 10ms lookahead, -52 dB, 2.5:1, 3ms atk / 120ms hold / 180ms rel + cosine fade-out
+      setSimpleProgress(75, "Applying 10 ms lookahead soft gate (-52 dB, 2.5:1)");
       applySoftDownwardExpander(gateChannels, aiRes.buffer.sampleRate, {
-        thresholdDb: STUDIO_ZERO_NOISE_NR.gateThresholdDb, // -44 dB
-        ratio: STUDIO_ZERO_NOISE_NR.gateRatio, // 4:1
+        lookaheadMs: STUDIO_ZERO_NOISE_NR.gateLookaheadMs, // 10 ms
+        thresholdDb: STUDIO_ZERO_NOISE_NR.gateThresholdDb, // -52 dB
+        ratio: STUDIO_ZERO_NOISE_NR.gateRatio, // 2.5:1
         floorDb: STUDIO_ZERO_NOISE_NR.gateFloorDb, // -72 dB
-        attackMs: STUDIO_ZERO_NOISE_NR.gateAttackMs, // 5 ms
-        holdMs: STUDIO_ZERO_NOISE_NR.gateHoldMs, // 25 ms
-        releaseMs: STUDIO_ZERO_NOISE_NR.gateReleaseMs, // 65 ms
-        fadeOutMs: STUDIO_ZERO_NOISE_NR.gateFadeOutMs,
+        attackMs: STUDIO_ZERO_NOISE_NR.gateAttackMs, // 3 ms
+        holdMs: STUDIO_ZERO_NOISE_NR.gateHoldMs, // 120 ms
+        releaseMs: STUDIO_ZERO_NOISE_NR.gateReleaseMs, // 180 ms
+        fadeOutMs: STUDIO_ZERO_NOISE_NR.gateFadeOutMs, // 10 ms cosine fade-out
       });
       const gatedBuf = ctx.createBuffer(
         aiRes.buffer.numberOfChannels,
@@ -2979,21 +2980,21 @@ async function runStudioZeroNoisePipeline({ triggerSource = "simple" } = {}) {
         gatedBuf.getChannelData(c).set(gateChannels[c]);
       }
 
-      // Stages 5–7: De-Mud & Tone Sculpting -> 6 dB Dynamic De-Esser -> Dual-Stage Broadcast Dynamics
+      // HD Vocal Detail, Tone Sculpting, Smart 5–8 kHz De-Esser & Gentle 2:1 Opto Leveler
       const enhancePct = aiEnhanceEnabled ? aiEnhanceStrength : 0;
       setSimpleProgress(
         84,
         enhancePct > 0
-          ? `Stages 5–7: Tone EQ, 6 dB de-esser & dual-stage dynamics (${enhancePct}%)`
-          : "Stage 8: Final loudness normalization (-14 LUFS / -1.0 dBTP)"
+          ? `HD vocal detail, smart de-esser & 2:1 opto leveler (${enhancePct}%)`
+          : "Normalizing loudness to -14 LUFS / -1.0 dBTP"
       );
       tonedBuf =
         enhancePct > 0
           ? await applyStudioVocalEnhancerOffline(gatedBuf, enhancePct)
           : gatedBuf;
 
-      // Stage 8: Final Loudness Normalization (-14 LUFS / -1.0 dBTP brickwall limiter)
-      setSimpleProgress(94, "Stage 8: Normalizing to -14 LUFS / -1.0 dBTP");
+      // Final Loudness Normalization (-14 LUFS / -1.0 dBTP true-peak limiter)
+      setSimpleProgress(94, "Normalizing to -14 LUFS / -1.0 dBTP");
       await normalizeBufferToLufs(
         tonedBuf,
         STUDIO_ZERO_NOISE_NR.targetLufs,
@@ -3177,18 +3178,18 @@ async function runStudioZeroNoisePipeline({ triggerSource = "simple" } = {}) {
       const enhPct = aiEnhanceEnabled ? aiEnhanceStrength : 0;
       rackStatusSub.textContent = usedFallback
         ? `Studio Narration (Zero Noise) applied via spectral fallback — gate ${gateLabel}, -14.0 LUFS.`
-        : `Studio Narration (Zero Noise) applied via ${engineLabel} — 85Hz 18dB/oct HPF, -44dB 4:1 gate, Enhance ${enhPct}% (6dB de-ess, 2.5:1/4:1 comp), -14.0 LUFS.`;
+        : `Studio Narration (Zero Noise) applied via ${engineLabel} — 75Hz HPF, 10ms LA -52dB gate, HD detail ${enhPct}% (2:1 opto), -14.0 LUFS.`;
     }
     if (simpleModeStatus) {
       const enhPct = aiEnhanceEnabled ? aiEnhanceStrength : 0;
       simpleModeStatus.textContent = usedFallback
         ? `Done (Spectral Fallback)! Gate ${gateLabel}, -14 LUFS / -1.0 dBTP. Press A to compare or D to download.`
-        : `Done with ${engineLabel}! Gate -44 dB (4:1), Enhance ${enhPct}%, -14 LUFS / -1.0 dBTP. Press A to compare or D to download.`;
+        : `Done with ${engineLabel}! Zero-cut 10ms lookahead gate, HD detail ${enhPct}%, -14 LUFS. Press A to compare or D to download.`;
     }
     announce(
       usedFallback
         ? `Done using two-pass spectral fallback. Press A to compare Original and Reduced, or D to download your clean WAV.`
-        : `Done! Audio mastered with Studio Narration Zero Noise: 85 Hertz 18 dB per octave high-pass filter, RNNoise AI neural denoiser, De-Echo and De-Reverb, tight minus 44 decibel 4 to 1 soft gate, tone sculpting and 6 dB dynamic de-esser at ${aiEnhanceEnabled ? aiEnhanceStrength : 0} percent, dual-stage 2.5 to 1 and 4 to 1 broadcast compression, and minus 14 LUFS normalization with minus 1 dB true-peak brickwall limiter. Press A to compare Original and Reduced, or D to download your clean WAV.`
+        : `Done! Audio cleaned with Studio Narration Zero Noise: 75 Hertz 12 dB per octave filter, RNNoise AI neural denoiser, 10 millisecond lookahead minus 52 decibel 2.5 to 1 soft gate, HD vocal detail and 10 percent exciter at ${aiEnhanceEnabled ? aiEnhanceStrength : 0} percent, smart 4.5 dB de-esser, gentle 2 to 1 opto leveler, and minus 14 LUFS normalization with minus 1 dB true-peak limiter. Press A to compare Original and Reduced, or D to download your clean WAV.`
     );
     showToast(
       usedFallback

@@ -1007,14 +1007,38 @@ export function applySoftDownwardExpander(
     envRms[i] = Math.sqrt(runningSq);
   }
 
+  // O(N) sliding-window maximum over [i, i + lookaheadSamples] so the gate
+  // genuinely pre-opens before sharp consonants/word onsets (zero clipped starts).
+  const lookEnv = lookaheadSamples > 0 ? new Float32Array(numSamples) : envRms;
+  if (lookaheadSamples > 0) {
+    const dq = new Int32Array(numSamples);
+    let head = 0;
+    let tail = 0;
+    let pushedTo = -1;
+    for (let i = 0; i < numSamples; i++) {
+      const winEnd = Math.min(numSamples - 1, i + lookaheadSamples);
+      while (pushedTo < winEnd) {
+        pushedTo++;
+        const v = envRms[pushedTo];
+        while (tail > head && envRms[dq[tail - 1]] <= v) {
+          tail--;
+        }
+        dq[tail++] = pushedTo;
+      }
+      while (head < tail && dq[head] < i) {
+        head++;
+      }
+      lookEnv[i] = envRms[dq[head]];
+    }
+  }
+
   let attenDbSmooth = 0;
   let holdCounter = 0;
   let closingProgress = 0; // 0..fadeOutSamples smooth cosine close-onset ramp
   let wasOpen = true;
 
   for (let i = 0; i < numSamples; i++) {
-    const lookIdx = Math.min(numSamples - 1, i + lookaheadSamples);
-    const levelRms = Math.max(envRms[i], envRms[lookIdx]);
+    const levelRms = lookEnv[i];
     const levelDb = linearToDb(levelRms);
 
     let targetAttenDb;
@@ -1062,6 +1086,10 @@ export function applySoftDownwardExpander(
     thresholdDb: effectiveThreshold,
     ratio: safeRatio,
     floorDb: Number(floorDb) || -66,
+    lookaheadMs: Number(lookaheadMs) || 0,
+    attackMs: Number(attackMs) || 0,
+    holdMs: Number(holdMs) || 0,
+    releaseMs: Number(releaseMs) || 0,
   };
 }
 
@@ -1128,6 +1156,7 @@ export function applyStudioDeEsser(
     q = 0.75,
     maxCutDb = 7.5, // inside 6–8 dB
     tailThresholdDb = -30,
+    sibilanceOnly = false,
     attackMs = 3,
     releaseMs = 20,
   } = {}
@@ -1189,13 +1218,13 @@ export function applyStudioDeEsser(
     const sibRms = Math.sqrt(sibSq);
     const fullRms = Math.sqrt(fullSq);
 
-    // Trigger 1: dropping word tail below -30 dB
+    // Trigger 1: dropping word tail below threshold (disabled when sibilanceOnly is true)
     let tailFrac = 0;
-    if (fullDb < tailThresholdDb + 2.0) {
+    if (!sibilanceOnly && fullDb < tailThresholdDb + 2.0) {
       tailFrac = Math.min(1, (tailThresholdDb + 2.0 - fullDb) / 4.0);
     }
 
-    // Trigger 2: sharp 's'/'sh' sibilance peak (high 4.5–8 kHz ratio vs overall vocal)
+    // Trigger 2: sharp 's'/'sh' sibilance peak (high sibilance-band ratio vs overall vocal)
     let sibFrac = 0;
     const ratio = sibRms / Math.max(fullRms, 1e-5);
     if (ratio > 0.34 && fullDb > -38) {
@@ -1215,18 +1244,17 @@ export function applyStudioDeEsser(
 }
 
 /**
- * Top-Level Studio Narration Broadcast Mastering Chain (Stages 5–7, after RNNoise/Gate, before Limiter):
+ * Maximum Vocal Detail & Broadcast Clarity Mastering Chain (after RNNoise + 10ms lookahead gate, before Limiter):
  * Scaled around default 80% inside "Studio Narration (Zero Noise)" (1.0x nominal at 80%):
- * - Stage 5 (De-Mud & Tone Sculpting):
- *     * Dynamic mud cut: -2.5 dB max @ 280–360 Hz (320 Hz center, removes boxy room tone)
- *     * Warm chest body: +1.8 dB wide bell @ 180 Hz (160–200 Hz, Q = 0.72)
- *     * Presence & articulation: +2.2 dB wide bell @ 3.4 kHz (3.0–3.8 kHz, Q = 0.7) + gentle harmonic exciter
- *     * Studio air shelf: +1.4 dB high shelf @ 10 kHz
- * - Stage 6 (Dynamic De-Esser):
- *     * Attenuates 4.5–8 kHz dynamically by up to 6 dB on sharp 's'/'sh' peaks & fading tails
- * - Stage 7 (Dual-Stage Broadcast Dynamics):
- *     * Smooth opto-style leveler: 2.5:1 ratio, 15 ms attack, 150 ms release, soft knee
- *     * Fast peak-control compressor: 4:1 ratio, 5 ms attack, 60 ms release, soft knee
+ * - De-Mud Cut: -2.0 dB wide bell @ 300 Hz (Q = 1.0, clears boxy room tone)
+ * - Full Chest Warmth: +1.8 dB wide bell @ 175 Hz (160–190 Hz, Q = 0.72)
+ * - HD Vocal Detail & Presence:
+ *     * Smooth presence boost: +2.5 dB wide bell @ 3.2 kHz (Q = 0.7)
+ *     * Subtle Harmonic Exciter / Saturation: ~10% blend (8–12%) in 2.5–8 kHz band
+ *     * Studio Air Shelf: +1.6 dB high shelf @ 10 kHz
+ * - Smart De-Esser: 5–8 kHz dynamic attenuation (up to 4.5 dB) strictly on harsh 's'/'sh' peaks
+ * - Smooth, Un-Crushed Dynamics:
+ *     * Gentle Opto Leveler: 2:1 ratio, 20 ms attack, 180 ms release, soft knee
  */
 export async function applyStudioVocalEnhancerOffline(
   audioBuffer,
@@ -1244,93 +1272,42 @@ export async function applyStudioVocalEnhancerOffline(
   const numChannels = audioBuffer.numberOfChannels;
   const numSamples = audioBuffer.length;
 
-  // Stage 5a: Dynamic room de-mud (280–360 Hz, centered 320 Hz, up to -2.5 dB)
-  // + smooth presence harmonic exciter (3.0–3.8 kHz, centered 3400 Hz)
+  // Stage A: Subtle Harmonic Exciter / Saturation (~10% blend in 2.5–8 kHz band)
   const channels = Array.from({ length: numChannels }, (_, c) =>
     new Float32Array(audioBuffer.getChannelData(c))
   );
 
-  // Dynamic 320 Hz (280–360 Hz) boxy-room detector & constant-Q subtraction
-  const mudOmega = (2 * Math.PI * 320) / sr;
-  const mudAlpha = Math.sin(mudOmega) / (2 * 1.2);
-  const mudA0 = 1 + mudAlpha;
-  const mB0 = mudAlpha / mudA0;
-  const mB2 = -mudAlpha / mudA0;
-  const mA1 = (-2 * Math.cos(mudOmega)) / mudA0;
-  const mA2 = (1 - mudAlpha) / mudA0;
-
-  // Smooth presence harmonic exciter bandpass (3400 Hz, 3.0–3.8 kHz)
-  const excOmega = (2 * Math.PI * 3400) / sr;
-  const excAlpha = Math.sin(excOmega) / (2 * 1.6);
+  // Geometric center of 2.5–8 kHz: sqrt(2500 * 8000) ≈ 4472 Hz, Q ≈ 0.81
+  const excOmega = (2 * Math.PI * 4472) / sr;
+  const excAlpha = Math.sin(excOmega) / (2 * 0.81);
   const excA0 = 1 + excAlpha;
   const eB0 = excAlpha / excA0;
   const eB2 = -excAlpha / excA0;
   const eA1 = (-2 * Math.cos(excOmega)) / excA0;
   const eA2 = (1 - excAlpha) / excA0;
 
-  const dynamicMudMaxMix = 1 - Math.pow(10, -(2.5 * Math.min(1.25, scale)) / 20); // up to -2.5 dB dynamic cut
-  const excMix = 0.08 * Math.min(1.25, scale);
-  const envAtk = Math.exp(-1 / Math.max(1, sr * 0.006));
-  const envRel = Math.exp(-1 / Math.max(1, sr * 0.05));
-  const mX1 = new Float32Array(numChannels);
-  const mX2 = new Float32Array(numChannels);
-  const mY1 = new Float32Array(numChannels);
-  const mY2 = new Float32Array(numChannels);
+  const excMix = 0.10 * Math.min(1.2, scale); // ~10% blend (8–12% range)
   const eX1 = new Float32Array(numChannels);
   const eX2 = new Float32Array(numChannels);
   const eY1 = new Float32Array(numChannels);
   const eY2 = new Float32Array(numChannels);
-  let fullSq = 0;
-  let mudSq = 0;
-  let mudMix = 0;
 
   for (let i = 0; i < numSamples; i++) {
-    let maxFull = 0;
-    let maxMud = 0;
     for (let c = 0; c < numChannels; c++) {
       const x = channels[c][i];
-      const mbp = mB0 * x + mB2 * mX2[c] - mA1 * mY1[c] - mA2 * mY2[c];
-      mX2[c] = mX1[c];
-      mX1[c] = x;
-      mY2[c] = mY1[c];
-      mY1[c] = mbp;
-
       const ebp = eB0 * x + eB2 * eX2[c] - eA1 * eY1[c] - eA2 * eY2[c];
       eX2[c] = eX1[c];
       eX1[c] = x;
       eY2[c] = eY1[c];
       eY1[c] = ebp;
 
-      // Subtle harmonic exciter around 3.0–3.8 kHz (soft odd harmonics, zero fizz)
-      const harmonic = (Math.tanh(ebp * 2.2) / 2.2 - ebp) * excMix;
+      // Very light warm saturation/exciter restoring studio microphone sparkle
+      const harmonic = (Math.tanh(ebp * 2.4) / 2.4 - ebp) * excMix;
       channels[c][i] = x + harmonic;
-
-      const fs = x * x;
-      const ms = mbp * mbp;
-      if (fs > maxFull) maxFull = fs;
-      if (ms > maxMud) maxMud = ms;
-    }
-
-    const fc = maxFull > fullSq ? envAtk : envRel;
-    const mc = maxMud > mudSq ? envAtk : envRel;
-    fullSq = fc * fullSq + (1 - fc) * maxFull;
-    mudSq = mc * mudSq + (1 - mc) * maxMud;
-
-    const mudRatio = Math.sqrt(mudSq) / Math.max(Math.sqrt(fullSq), 1e-5);
-    const targetMudMix =
-      mudRatio > 0.38
-        ? Math.min(1, (mudRatio - 0.38) / 0.32) * dynamicMudMaxMix
-        : 0;
-    mudMix = mudMix * 0.992 + targetMudMix * 0.008;
-
-    if (mudMix > 1e-4) {
-      for (let c = 0; c < numChannels; c++) {
-        channels[c][i] -= mudMix * mY1[c];
-      }
     }
   }
 
-  // Stage 5b: Tone Sculpting EQ (Warmth 180Hz +1.8dB, Presence 3.4kHz +2.2dB, Air 10kHz +1.4dB)
+  // Stage B: Tone Sculpting EQ (De-Mud 300Hz -2dB, Warmth 175Hz +1.8dB, Presence 3.2kHz +2.5dB, Air 10kHz +1.6dB)
   const eqCtx = new OfflineCtx(numChannels, numSamples, sr);
   const preEqBuf = eqCtx.createBuffer(numChannels, numSamples, sr);
   for (let c = 0; c < numChannels; c++) {
@@ -1339,47 +1316,55 @@ export async function applyStudioVocalEnhancerOffline(
   const eqSrc = eqCtx.createBufferSource();
   eqSrc.buffer = preEqBuf;
 
-  // Warm chest body: +1.8 dB wide bell @ 180 Hz (160–200 Hz)
+  // Full chest warmth: +1.8 dB wide bell @ 175 Hz (160–190 Hz)
   const warmth = eqCtx.createBiquadFilter();
   warmth.type = "peaking";
-  warmth.frequency.value = 180;
+  warmth.frequency.value = 175;
   warmth.Q.value = 0.72;
   warmth.gain.value = 1.8 * scale;
 
-  // Presence & articulation: +2.2 dB wide bell @ 3.4 kHz (3.0–3.8 kHz)
+  // De-Mud Cut: -2.0 dB wide bell @ 300 Hz
+  const deMud = eqCtx.createBiquadFilter();
+  deMud.type = "peaking";
+  deMud.frequency.value = 300;
+  deMud.Q.value = 1.0;
+  deMud.gain.value = -2.0 * scale;
+
+  // HD Vocal Detail & Presence: +2.5 dB wide bell @ 3.2 kHz
   const presence = eqCtx.createBiquadFilter();
   presence.type = "peaking";
-  presence.frequency.value = 3400;
+  presence.frequency.value = 3200;
   presence.Q.value = 0.7;
-  presence.gain.value = 2.2 * scale;
+  presence.gain.value = 2.5 * scale;
 
-  // Studio air shelf: +1.4 dB high shelf @ 10 kHz
+  // Studio Air Shelf: +1.6 dB high shelf @ 10 kHz
   const air = eqCtx.createBiquadFilter();
   air.type = "highshelf";
   air.frequency.value = 10000;
-  air.gain.value = 1.4 * scale;
+  air.gain.value = 1.6 * scale;
 
   eqSrc.connect(warmth);
-  warmth.connect(presence);
+  warmth.connect(deMud);
+  deMud.connect(presence);
   presence.connect(air);
   air.connect(eqCtx.destination);
   eqSrc.start(0);
   const eqRendered = await eqCtx.startRendering();
 
-  // Stage 6: Dynamic De-Esser (4.5–8 kHz, up to 6 dB dynamic cut on sharp 's'/'sh' peaks & fading tails)
+  // Stage C: Smart De-Esser (5–8 kHz, up to 4.5 dB strictly on harsh 's'/'sh' peaks)
   const deEssChannels = Array.from({ length: numChannels }, (_, c) =>
     new Float32Array(eqRendered.getChannelData(c))
   );
   applyStudioDeEsser(deEssChannels, sr, {
-    centerHz: 6000,
-    q: 0.75,
-    maxCutDb: 6.0 * Math.min(1.25, scale),
-    tailThresholdDb: -30,
+    centerHz: 6325, // geometric center of 5–8 kHz
+    q: 1.32,
+    maxCutDb: 4.5 * Math.min(1.25, scale),
+    sibilanceOnly: true,
     attackMs: 2.5,
-    releaseMs: 18,
+    releaseMs: 22,
   });
 
-  // Stage 7: Dual-Stage Broadcast Dynamics (after Stage 6 De-Esser)
+  // Stage D: Smooth, Un-Crushed Gentle Opto Leveler (2:1, 20 ms attack, 180 ms release)
   const dynCtx = new OfflineCtx(numChannels, numSamples, sr);
   const preDynBuf = dynCtx.createBuffer(numChannels, numSamples, sr);
   for (let c = 0; c < numChannels; c++) {
@@ -1388,25 +1373,15 @@ export async function applyStudioVocalEnhancerOffline(
   const dynSrc = dynCtx.createBufferSource();
   dynSrc.buffer = preDynBuf;
 
-  // Smooth opto-style leveler: 2.5:1 ratio, 15 ms attack, 150 ms release
   const optoLeveler = dynCtx.createDynamicsCompressor();
   optoLeveler.threshold.value = -22;
-  optoLeveler.ratio.value = 1 + 1.5 * Math.min(1.25, scale); // 2.5:1 at default 80%
+  optoLeveler.ratio.value = 1 + 1.0 * Math.min(1.25, scale); // 2:1 at default 80%
   optoLeveler.knee.value = 24;
-  optoLeveler.attack.value = 0.015; // 15 ms
-  optoLeveler.release.value = 0.15; // 150 ms
-
-  // Fast peak-control compressor: 4:1 ratio, 5 ms attack, 60 ms release
-  const peakTamer = dynCtx.createDynamicsCompressor();
-  peakTamer.threshold.value = -14;
-  peakTamer.ratio.value = 1 + 3.0 * Math.min(1.2, scale); // 4:1 at default 80%
-  peakTamer.knee.value = 12;
-  peakTamer.attack.value = 0.005; // 5 ms
-  peakTamer.release.value = 0.06; // 60 ms
+  optoLeveler.attack.value = 0.02; // 20 ms
+  optoLeveler.release.value = 0.18; // 180 ms
 
   dynSrc.connect(optoLeveler);
-  optoLeveler.connect(peakTamer);
-  peakTamer.connect(dynCtx.destination);
+  optoLeveler.connect(dynCtx.destination);
   dynSrc.start(0);
 
   const rendered = await dynCtx.startRendering();
@@ -2821,12 +2796,12 @@ export async function findQuietestWindowAsync(
 export const STUDIO_ZERO_NOISE_NR = Object.freeze({
   enabled: true,
   engine: "rnnoise-wasm",
-  preHighpassHz: 85, // Stage 1: 85 Hz 18 dB/oct sub-rumble filter before RNNoise
-  preHighpassSlopeDb: 18,
+  preHighpassHz: 75, // 75 Hz 12 dB/oct sub-rumble filter (preserves full chest warmth)
+  preHighpassSlopeDb: 12,
   reductionPercent: 95,
   reduceByDb: 30,
   roomTonePercent: 0,
-  residualFloorDb: -44,
+  residualFloorDb: -52,
   alphaOverride: 2.6, // fallback two-pass spectral subtraction only if WASM fails
   spectralFloorBeta: 0.008,
   continuousActiveAlpha: true,
@@ -2840,19 +2815,19 @@ export const STUDIO_ZERO_NOISE_NR = Object.freeze({
   bgVoiceStrength: 85,
   bgVoiceThresholdDb: -8.0,
   bgVoiceEndHz: 3800,
-  // Stage 3: De-Echo & De-Reverb Tightening (default 45%)
   echoEnabled: true,
   echoStrength: 45,
   reverbEnabled: true,
   reverbStrength: 45,
-  // Stage 4: Tight Studio Soft Noise Gate (-44 dB, 4:1, 5ms atk / 25ms hold / 65ms rel)
-  gateThresholdDb: -44,
-  gateRatio: 4.0,
+  // Zero-cut lookahead soft noise gate (-52 dB, 2.5:1, 10ms lookahead, 3/120/180ms + cosine fade-out)
+  gateLookaheadMs: 10,
+  gateThresholdDb: -52,
+  gateRatio: 2.5,
   gateFloorDb: -72,
-  gateAttackMs: 5,
-  gateHoldMs: 25,
-  gateReleaseMs: 65,
-  gateFadeOutMs: 8,
+  gateAttackMs: 3,
+  gateHoldMs: 120,
+  gateReleaseMs: 180,
+  gateFadeOutMs: 10,
   // Fallback-only aggressive gate constants
   fallbackGateMarginDb: 6.0,
   fallbackGateMinThreshDb: -36,
@@ -2862,18 +2837,20 @@ export const STUDIO_ZERO_NOISE_NR = Object.freeze({
   fallbackGateAttackMs: 5,
   fallbackGateHoldMs: 18,
   fallbackGateReleaseMs: 45,
-  // Stage 6: Dynamic De-Esser (4.5–8 kHz, up to 6 dB)
-  deEsserCenterHz: 6000,
-  deEsserCutDb: 6.0,
-  // Stages 5–8: Tone sculpting + dual-stage comp + -14.0 LUFS / -1.0 dBTP brickwall limiter
+  // Smart De-Esser (5–8 kHz, up to 4.5 dB strictly on harsh 's'/'sh' peaks)
+  deEsserCenterHz: 6325,
+  deEsserCutDb: 4.5,
+  // HD Vocal Detail & smooth un-crushed opto dynamics + -14.0 LUFS / -1.0 dBTP limiter
   studioEnhanceEnabled: true,
   studioEnhanceStrength: 80,
   eqWarmthDb: 1.8,
-  eqDeMudDb: -2.5,
-  eqPresenceDb: 2.2,
-  eqAirDb: 1.4,
-  compRatio: 2.5,
-  peakCompRatio: 4.0,
+  eqDeMudDb: -2.0,
+  eqPresenceDb: 2.5,
+  eqAirDb: 1.6,
+  exciterBlendPct: 10,
+  compRatio: 2.0,
+  compAttackMs: 20,
+  compReleaseMs: 180,
   targetLufs: -14.0,
   ceilingDb: -1.0,
 });
@@ -2883,10 +2860,10 @@ export function createStudioZeroNoiseRack() {
     {
       id: "highpass",
       name: "High-Pass / Low-Cut",
-      desc: "85 Hz 18 dB/oct sub-rumble filter before RNNoise AI",
+      desc: "75 Hz 12 dB/oct sub-rumble filter (full chest warmth)",
       enabled: true,
       expanded: false,
-      params: { frequency: 85, slope24: true },
+      params: { frequency: 75, slope24: false },
     },
     {
       id: "humnotch",
@@ -2898,39 +2875,39 @@ export function createStudioZeroNoiseRack() {
     },
     {
       id: "noisegate",
-      name: "Tight Studio Soft Gate (4:1)",
-      desc: "-44 dB • 5ms atk / 25ms hold / 65ms rel (clean pauses)",
+      name: "Lookahead Soft Gate (2.5:1)",
+      desc: "-52 dB • 10ms lookahead • 3ms atk / 120ms hold / 180ms rel",
       enabled: true,
       expanded: false,
-      params: { threshold: -44 },
+      params: { threshold: -52 },
     },
     {
       id: "eq",
       name: "Parametric EQ (3-Band)",
-      desc: "De-Mud 320Hz (-2.5dB dyn) • Warmth 180Hz (+1.8dB) • Presence 3.4kHz (+2.2dB) • Air 10kHz (+1.4dB)",
+      desc: "Warmth 175Hz (+1.8dB) • De-Mud 300Hz (-2dB) • Presence 3.2kHz (+2.5dB) • Air 10kHz (+1.6dB)",
       enabled: true,
       expanded: false,
       params: {
-        lowFreq: 180,
+        lowFreq: 175,
         lowGain: 1.8,
-        midFreq: 3400,
+        midFreq: 3200,
         midQ: 0.7,
-        midGain: 2.2,
-        highGain: 1.4,
+        midGain: 2.5,
+        highGain: 1.6,
       },
     },
     {
       id: "deesser",
       name: "DeEsser / Hiss Cut",
-      desc: "Dynamic 4.5–8 kHz de-esser (up to 6 dB cut & tail damper)",
+      desc: "Smart 5–8 kHz de-esser (up to 4.5 dB on 's'/'sh' peaks)",
       enabled: true,
       expanded: false,
-      params: { frequency: 6000 },
+      params: { frequency: 6325 },
     },
     {
       id: "compressor",
       name: "Dynamics / Compressor",
-      desc: "Dual-stage: Opto 2.5:1 (15/150ms) + Peak 4:1 (5/60ms)",
+      desc: "Gentle Opto Leveler: 2:1 (20ms atk / 180ms rel)",
       enabled: true,
       expanded: false,
       params: {
