@@ -1,6 +1,5 @@
 import {
   applyNoisePrintToBuffer,
-  applyPureOptoLevelerOffline,
   buildEffectsRackChain,
   denoiseAudioBufferWithRnnoise,
   normalizeBufferToLufs,
@@ -507,18 +506,9 @@ export function createBeforeAfterPreviewController({
           transientRelaxMs: state.transientRelaxMs ?? 12,
           fanMode: Boolean(state.fanMode),
         });
-      } else if (state.aiNoiseEnabled) {
-        // Only run RNNoise AI preview when the user explicitly enables it
-        nextReduced = await denoiseAudioBufferWithRnnoise(slicedOrig, "medium");
       } else {
-        // Pure Vocal Focus default: NO noise reduction, NO EQ — gentle 2:1 opto leveler only
-        nextReduced = await applyPureOptoLevelerOffline(slicedOrig, {
-          thresholdDb: -22,
-          ratio: 2.0,
-          kneeDb: 24,
-          attackSec: 0.02,
-          releaseSec: 0.18,
-        });
+        // Real RNNoise AI preview right out of the box so Before vs After always shows real reduction
+        nextReduced = await denoiseAudioBufferWithRnnoise(slicedOrig, "medium");
       }
     } catch (err) {
       console.warn("Preview processing fell back to original:", err);

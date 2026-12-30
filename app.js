@@ -20,7 +20,6 @@ import {
   applyHighpass18dB,
   applyNoisePrintToBufferAsync,
   runRnnoiseNeuralPassAsync,
-  applyPureOptoLevelerOffline,
   applyPostAiStudioPolishOffline,
   applyStudioVocalEnhancerOffline,
   applyBackgroundVoiceSuppressionAsync,
@@ -222,7 +221,7 @@ let redoStack = [];
 let zoomIndex = 0;
 let selection = null; // { start, end } in seconds
 let noisePrint = null;
-let nrEnabled = STUDIO_ZERO_NOISE_NR.enabled;
+let nrEnabled = true;
 let nrApplied = false;
 let nrPercent = STUDIO_ZERO_NOISE_NR.reductionPercent;
 let nrReduceDb = STUDIO_ZERO_NOISE_NR.reduceByDb;
@@ -234,13 +233,13 @@ let activeAlphaOverride = STUDIO_ZERO_NOISE_NR.alphaOverride;
 let activeSpectralFloorBeta = STUDIO_ZERO_NOISE_NR.spectralFloorBeta;
 let activeContinuousAlpha = STUDIO_ZERO_NOISE_NR.continuousActiveAlpha;
 let preHpBakedIn = false;
-let activeFanMode = STUDIO_ZERO_NOISE_NR.fanMode;
-let aiNoiseEnabled = STUDIO_ZERO_NOISE_NR.aiNoiseEnabled;
+let activeFanMode = true;
+let aiNoiseEnabled = true;
 let aiNoiseStrength = 88;
 let aiBgVoiceEnabled = STUDIO_ZERO_NOISE_NR.bgVoiceEnabled;
 let aiBgVoiceStrength = STUDIO_ZERO_NOISE_NR.bgVoiceStrength;
-let aiDetailEnabled = STUDIO_ZERO_NOISE_NR.vocalDetailEnabled;
-let aiDetailStrength = STUDIO_ZERO_NOISE_NR.vocalDetailStrength;
+let aiDetailEnabled = AUDIOLAB_CLEAN_NR.vocalDetailEnabled;
+let aiDetailStrength = AUDIOLAB_CLEAN_NR.vocalDetailStrength;
 let aiEnhanceEnabled = STUDIO_ZERO_NOISE_NR.studioEnhanceEnabled;
 let aiEnhanceStrength = STUDIO_ZERO_NOISE_NR.studioEnhanceStrength;
 let aiEchoEnabled = STUDIO_ZERO_NOISE_NR.echoEnabled;
@@ -2182,16 +2181,10 @@ if (btnPresetZeroNoise) {
     activeAlphaOverride = STUDIO_ZERO_NOISE_NR.alphaOverride;
     activeSpectralFloorBeta = STUDIO_ZERO_NOISE_NR.spectralFloorBeta;
     activeContinuousAlpha = STUDIO_ZERO_NOISE_NR.continuousActiveAlpha;
-    activeFanMode = STUDIO_ZERO_NOISE_NR.fanMode;
+    activeFanMode = true;
     preHpBakedIn = false;
-    nrEnabled = STUDIO_ZERO_NOISE_NR.enabled;
-    nrProcessToggle.classList.toggle("is-on", nrEnabled);
-    nrProcessToggle.setAttribute("aria-checked", String(nrEnabled));
-    aiNoiseEnabled = STUDIO_ZERO_NOISE_NR.aiNoiseEnabled;
     aiBgVoiceEnabled = STUDIO_ZERO_NOISE_NR.bgVoiceEnabled;
     aiBgVoiceStrength = STUDIO_ZERO_NOISE_NR.bgVoiceStrength;
-    aiDetailEnabled = STUDIO_ZERO_NOISE_NR.vocalDetailEnabled;
-    aiDetailStrength = STUDIO_ZERO_NOISE_NR.vocalDetailStrength;
     aiEnhanceEnabled = STUDIO_ZERO_NOISE_NR.studioEnhanceEnabled;
     aiEnhanceStrength = STUDIO_ZERO_NOISE_NR.studioEnhanceStrength;
     aiEchoEnabled = STUDIO_ZERO_NOISE_NR.echoEnabled;
@@ -2212,7 +2205,7 @@ if (btnPresetZeroNoise) {
     btnPresetZeroNoise.classList.add("is-applied");
     if (rackStatusSub) {
       rackStatusSub.textContent =
-        "Pure Vocal Focus default — EQ & NR bypassed; Gentle 2:1 Opto Leveler + -14.0 LUFS / -1.0 dBTP limiter active.";
+        "Default Studio Narration (Zero Noise) active — 75Hz HPF, RNNoise AI, 10ms lookahead -52dB gate, HD vocal detail, -14.0 LUFS.";
     }
     if (previewPanel) {
       previewPanel.updateRackLive(effectsRack);
@@ -2220,7 +2213,7 @@ if (btnPresetZeroNoise) {
     }
 
     showToast(
-      "Pure Vocal Focus default selected: EQ, RNNoise AI, spectral noise reduction, De-Esser, and Hum Notch bypassed. Gentle 2 to 1 opto leveler and minus 14 LUFS true-peak limiter active."
+      "Studio Narration Zero Noise preset selected: 75 Hertz 12 dB per octave filter, RNNoise AI neural denoiser, 10 millisecond lookahead minus 52 dB 2.5 to 1 soft gate with 3, 120, and 180 millisecond timing, HD vocal detail EQ and 10 percent exciter, smart 4.5 dB de-esser, gentle 2 to 1 opto leveler, and minus 14 LUFS target."
     );
   });
 }
@@ -2421,18 +2414,15 @@ if (btnPresetNarration) {
 btnResetRack.addEventListener("click", () => {
   effectsRack = createStudioZeroNoiseRack();
   activeTargetLufs = STUDIO_ZERO_NOISE_NR.targetLufs;
-  activeFanMode = STUDIO_ZERO_NOISE_NR.fanMode;
+  activeFanMode = true;
   preHighpassHz = STUDIO_ZERO_NOISE_NR.preHighpassHz;
   activeResidualFloorDb = STUDIO_ZERO_NOISE_NR.residualFloorDb;
   activeHfTemporalSmooth = STUDIO_ZERO_NOISE_NR.hfTemporalSmooth;
   activeAlphaOverride = STUDIO_ZERO_NOISE_NR.alphaOverride;
   activeSpectralFloorBeta = STUDIO_ZERO_NOISE_NR.spectralFloorBeta;
   activeContinuousAlpha = STUDIO_ZERO_NOISE_NR.continuousActiveAlpha;
-  aiNoiseEnabled = STUDIO_ZERO_NOISE_NR.aiNoiseEnabled;
   aiBgVoiceEnabled = STUDIO_ZERO_NOISE_NR.bgVoiceEnabled;
   aiBgVoiceStrength = STUDIO_ZERO_NOISE_NR.bgVoiceStrength;
-  aiDetailEnabled = STUDIO_ZERO_NOISE_NR.vocalDetailEnabled;
-  aiDetailStrength = STUDIO_ZERO_NOISE_NR.vocalDetailStrength;
   aiEnhanceEnabled = STUDIO_ZERO_NOISE_NR.studioEnhanceEnabled;
   aiEnhanceStrength = STUDIO_ZERO_NOISE_NR.studioEnhanceStrength;
   aiEchoEnabled = STUDIO_ZERO_NOISE_NR.echoEnabled;
@@ -2449,17 +2439,17 @@ btnResetRack.addEventListener("click", () => {
     STUDIO_ZERO_NOISE_NR.reduceByDb,
     STUDIO_ZERO_NOISE_NR.roomTonePercent
   );
-  nrEnabled = STUDIO_ZERO_NOISE_NR.enabled;
-  nrProcessToggle.classList.toggle("is-on", nrEnabled);
-  nrProcessToggle.setAttribute("aria-checked", String(nrEnabled));
+  nrEnabled = true;
+  nrProcessToggle.classList.add("is-on");
+  nrProcessToggle.setAttribute("aria-checked", "true");
   if (rackStatusSub) {
     rackStatusSub.textContent =
-      "Pure Vocal Focus default — EQ & NR bypassed; Gentle 2:1 Opto Leveler + -14.0 LUFS / -1.0 dBTP limiter active.";
+      "Default Studio Narration (Zero Noise) active — 75Hz HPF, RNNoise AI, 10ms lookahead -52dB gate, HD vocal detail, -14.0 LUFS.";
   }
   engine.setRack(effectsRack, { rebuild: true });
   renderEffectsRack();
   if (previewPanel) previewPanel.updateRackLive(effectsRack);
-  showToast("Effects Rack reset to default Pure Vocal Focus (EQ & NR bypassed, 2:1 opto + -14 LUFS)");
+  showToast("Effects Rack reset to default Studio Narration (Zero Noise) settings");
 });
 
 // Initialize default preset UI state ("Studio Narration (Zero Noise)")
@@ -2858,17 +2848,17 @@ async function runStudioZeroNoisePipeline({ triggerSource = "simple" } = {}) {
   if (spinnerSimpleClean) spinnerSimpleClean.hidden = false;
 
   if (simpleProgressBox) simpleProgressBox.hidden = false;
-  if (simpleProgressText) simpleProgressText.textContent = "Applying Pure Vocal Focus chain… 10%";
-  if (simpleProgressBar) simpleProgressBar.style.width = "10%";
-  if (simpleProgressTrack) simpleProgressTrack.setAttribute("aria-valuenow", "10");
+  if (simpleProgressText) simpleProgressText.textContent = "Step 1: 75 Hz (12 dB/oct) sub-rumble filter… 5%";
+  if (simpleProgressBar) simpleProgressBar.style.width = "5%";
+  if (simpleProgressTrack) simpleProgressTrack.setAttribute("aria-valuenow", "5");
   if (simpleModeStatus) {
-    simpleModeStatus.textContent = "Applying Pure Vocal Focus (Gentle 2:1 Opto Leveler + -14 LUFS)…";
+    simpleModeStatus.textContent = "Running RNNoise AI Neural Speech Enhancement — please wait…";
   }
 
   announce(
     triggerSource === "preset"
-      ? "Applying pure vocal focus preset with EQ and noise reduction bypassed. Please wait."
-      : "Applying pure vocal focus leveling and loudness normalization. Please wait."
+      ? "Applying Studio Narration Zero Noise with RNNoise AI neural enhancement. Please wait."
+      : "Automatic cleaning started with RNNoise AI neural speech enhancement. Please wait."
   );
   let lastMilestone = 0;
 
@@ -2888,9 +2878,9 @@ async function runStudioZeroNoisePipeline({ triggerSource = "simple" } = {}) {
     const ctx = engine.ensureContext();
     const baseBuffer = originalLoadedBuffer || currentBuffer;
 
-    // Sync UI to Pure Vocal Focus defaults (EQ, RNNoise, De-Esser, Hum Notch bypassed)
+    // Sync UI to Studio Narration (Zero Noise) defaults
     effectsRack = createStudioZeroNoiseRack();
-    activeFanMode = STUDIO_ZERO_NOISE_NR.fanMode;
+    activeFanMode = true;
     activeTargetLufs = STUDIO_ZERO_NOISE_NR.targetLufs;
     preHighpassHz = STUDIO_ZERO_NOISE_NR.preHighpassHz;
     activeResidualFloorDb = STUDIO_ZERO_NOISE_NR.residualFloorDb;
@@ -2898,12 +2888,9 @@ async function runStudioZeroNoisePipeline({ triggerSource = "simple" } = {}) {
     activeAlphaOverride = STUDIO_ZERO_NOISE_NR.alphaOverride;
     activeSpectralFloorBeta = STUDIO_ZERO_NOISE_NR.spectralFloorBeta;
     activeContinuousAlpha = STUDIO_ZERO_NOISE_NR.continuousActiveAlpha;
+    aiBgVoiceEnabled = STUDIO_ZERO_NOISE_NR.bgVoiceEnabled;
+    aiBgVoiceStrength = STUDIO_ZERO_NOISE_NR.bgVoiceStrength;
     if (triggerSource === "preset") {
-      aiNoiseEnabled = STUDIO_ZERO_NOISE_NR.aiNoiseEnabled;
-      aiBgVoiceEnabled = STUDIO_ZERO_NOISE_NR.bgVoiceEnabled;
-      aiBgVoiceStrength = STUDIO_ZERO_NOISE_NR.bgVoiceStrength;
-      aiDetailEnabled = STUDIO_ZERO_NOISE_NR.vocalDetailEnabled;
-      aiDetailStrength = STUDIO_ZERO_NOISE_NR.vocalDetailStrength;
       aiEnhanceEnabled = STUDIO_ZERO_NOISE_NR.studioEnhanceEnabled;
       aiEnhanceStrength = STUDIO_ZERO_NOISE_NR.studioEnhanceStrength;
       aiEchoEnabled = STUDIO_ZERO_NOISE_NR.echoEnabled;
@@ -2922,98 +2909,255 @@ async function runStudioZeroNoisePipeline({ triggerSource = "simple" } = {}) {
     if (btnPresetZeroNoise) btnPresetZeroNoise.classList.add("is-applied");
     renderEffectsRack();
 
-    let workingBuf = cloneAudioBuffer(ctx, baseBuffer);
-    let usedRnnoise = false;
-    let engineLabel = "Pure Vocal Focus";
-    preHpBakedIn = false;
+    let tonedBuf = null;
+    let usedFallback = false;
+    let gateLabel = "-52 dB (2.5:1, 10ms LA)";
+    let engineLabel = "RNNoise WASM AI";
 
-    // Optional manual RNNoise AI pass (BYPASSED by default!)
-    if (aiNoiseEnabled && aiNoiseStrength > 0) {
-      try {
-        setSimpleProgress(15, "Running manually enabled RNNoise AI denoiser (48 kHz WASM)");
-        const aiRes = await runRnnoiseNeuralPassAsync(workingBuf, {
-          signal: controller.signal,
-          onProgress: ({ percent }) => {
-            setSimpleProgress(15 + percent * 0.45, "RNNoise AI neural denoiser");
-          },
-        });
-        workingBuf = aiRes.buffer;
-        usedRnnoise = true;
-        engineLabel = aiRes.engine || "RNNoise WASM AI";
-      } catch (wasmErr) {
-        if (wasmErr && wasmErr.name === "AbortError") throw wasmErr;
-        console.warn("RNNoise WASM unavailable, continuing with Pure Vocal Focus:", wasmErr);
-        announce("AI neural model could not load on this device. Continuing with Pure Vocal Focus leveling.");
+    // PRIMARY PATH: Zero-Cut Lookahead Gate + HD Vocal Detail Chain
+    try {
+      // High-Pass / Low-Cut Filter: 75 Hz (12 dB/oct) before RNNoise AI
+      const hp75Buf = ctx.createBuffer(
+        baseBuffer.numberOfChannels,
+        baseBuffer.length,
+        baseBuffer.sampleRate
+      );
+      for (let c = 0; c < baseBuffer.numberOfChannels; c++) {
+        const filtered = applyHighpass12dB(
+          baseBuffer.getChannelData(c),
+          STUDIO_ZERO_NOISE_NR.preHighpassHz,
+          baseBuffer.sampleRate
+        );
+        hp75Buf.getChannelData(c).set(filtered);
       }
-    }
+      preHpBakedIn = true;
 
-    // Optional manual De-Echo / De-Reverb (BYPASSED by default!)
-    if ((aiEchoEnabled && aiEchoStrength > 0) || (aiReverbEnabled && aiReverbStrength > 0)) {
-      const chs = Array.from({ length: workingBuf.numberOfChannels }, (_, c) =>
-        new Float32Array(workingBuf.getChannelData(c))
+      // RNNoise AI Neural Denoiser (48 kHz, 480-sample / 10 ms frames in Web Worker)
+      setSimpleProgress(10, "RNNoise AI neural denoiser (48 kHz WASM)");
+      const aiRes = await runRnnoiseNeuralPassAsync(hp75Buf, {
+        signal: controller.signal,
+        onProgress: ({ percent }) => {
+          setSimpleProgress(10 + percent * 0.56, "RNNoise AI neural denoiser");
+        },
+      });
+      engineLabel = aiRes.engine || "RNNoise WASM AI";
+
+      // De-Echo & De-Reverb (default 45%)
+      const gateChannels = Array.from({ length: aiRes.buffer.numberOfChannels }, (_, c) =>
+        new Float32Array(aiRes.buffer.getChannelData(c))
       );
       if (aiEchoEnabled && aiEchoStrength > 0) {
-        setSimpleProgress(64, `De-Echo (${aiEchoStrength}%)`);
-        await applyDeEchoAsync(chs, workingBuf.sampleRate, aiEchoStrength, {
+        setSimpleProgress(66, `De-Echo tightening (${aiEchoStrength}%)`);
+        await applyDeEchoAsync(gateChannels, aiRes.buffer.sampleRate, aiEchoStrength, {
           signal: controller.signal,
         });
       }
       if (aiReverbEnabled && aiReverbStrength > 0) {
-        setSimpleProgress(70, `De-Reverb (${aiReverbStrength}%)`);
-        await applyDeReverbAsync(chs, workingBuf.sampleRate, aiReverbStrength, {
+        setSimpleProgress(70, `De-Reverb tightening (${aiReverbStrength}%)`);
+        await applyDeReverbAsync(gateChannels, aiRes.buffer.sampleRate, aiReverbStrength, {
           signal: controller.signal,
         });
       }
-      const nextBuf = ctx.createBuffer(workingBuf.numberOfChannels, workingBuf.length, workingBuf.sampleRate);
-      for (let c = 0; c < chs.length; c++) nextBuf.getChannelData(c).set(chs[c]);
-      workingBuf = nextBuf;
-    }
 
-    // Pure Vocal Focus Chain: Gentle 2:1 Opto Leveler (NO EQ, NO De-Mud, NO Warmth, NO Presence, NO Air, NO Exciter, NO De-Esser)
-    const enhancePct = aiEnhanceEnabled ? aiEnhanceStrength : 0;
-    let tonedBuf;
-    if (enhancePct > 0) {
-      setSimpleProgress(80, `Applying optional Vocal Enhance (${enhancePct}%) & 2:1 opto leveler`);
-      tonedBuf = await applyStudioVocalEnhancerOffline(workingBuf, enhancePct);
-    } else {
-      setSimpleProgress(76, "Applying gentle 2:1 opto leveler (EQ & NR bypassed)");
-      tonedBuf = await applyPureOptoLevelerOffline(workingBuf, {
-        thresholdDb: -22,
-        ratio: STUDIO_ZERO_NOISE_NR.compRatio,
-        kneeDb: 24,
-        attackSec: STUDIO_ZERO_NOISE_NR.compAttackMs / 1000,
-        releaseSec: STUDIO_ZERO_NOISE_NR.compReleaseMs / 1000,
+      // Zero-Cut Soft Noise Gate: 10ms lookahead, -52 dB, 2.5:1, 3ms atk / 120ms hold / 180ms rel + cosine fade-out
+      setSimpleProgress(75, "Applying 10 ms lookahead soft gate (-52 dB, 2.5:1)");
+      applySoftDownwardExpander(gateChannels, aiRes.buffer.sampleRate, {
+        lookaheadMs: STUDIO_ZERO_NOISE_NR.gateLookaheadMs, // 10 ms
+        thresholdDb: STUDIO_ZERO_NOISE_NR.gateThresholdDb, // -52 dB
+        ratio: STUDIO_ZERO_NOISE_NR.gateRatio, // 2.5:1
+        floorDb: STUDIO_ZERO_NOISE_NR.gateFloorDb, // -72 dB
+        attackMs: STUDIO_ZERO_NOISE_NR.gateAttackMs, // 3 ms
+        holdMs: STUDIO_ZERO_NOISE_NR.gateHoldMs, // 120 ms
+        releaseMs: STUDIO_ZERO_NOISE_NR.gateReleaseMs, // 180 ms
+        fadeOutMs: STUDIO_ZERO_NOISE_NR.gateFadeOutMs, // 10 ms cosine fade-out
       });
-    }
+      const gatedBuf = ctx.createBuffer(
+        aiRes.buffer.numberOfChannels,
+        aiRes.buffer.length,
+        aiRes.buffer.sampleRate
+      );
+      for (let c = 0; c < gateChannels.length; c++) {
+        gatedBuf.getChannelData(c).set(gateChannels[c]);
+      }
 
-    // Final Loudness Normalization (-14.0 LUFS / -1.0 dBTP true-peak brickwall limiter)
-    setSimpleProgress(92, "Normalizing to -14 LUFS / -1.0 dBTP");
-    await normalizeBufferToLufs(
-      tonedBuf,
-      STUDIO_ZERO_NOISE_NR.targetLufs,
-      STUDIO_ZERO_NOISE_NR.ceilingDb
-    );
+      // HD Vocal Detail, Tone Sculpting, Smart 5–8 kHz De-Esser & Gentle 2:1 Opto Leveler
+      const enhancePct = aiEnhanceEnabled ? aiEnhanceStrength : 0;
+      setSimpleProgress(
+        84,
+        enhancePct > 0
+          ? `HD vocal detail, smart de-esser & 2:1 opto leveler (${enhancePct}%)`
+          : "Normalizing loudness to -14 LUFS / -1.0 dBTP"
+      );
+      tonedBuf =
+        enhancePct > 0
+          ? await applyStudioVocalEnhancerOffline(gatedBuf, enhancePct)
+          : gatedBuf;
 
-    if (usedRnnoise) {
-      noisePrintStatus.textContent = `Cleaned with ${engineLabel} + 2:1 Opto Leveler + -14.0 LUFS.`;
+      // Final Loudness Normalization (-14 LUFS / -1.0 dBTP true-peak limiter)
+      setSimpleProgress(94, "Normalizing to -14 LUFS / -1.0 dBTP");
+      await normalizeBufferToLufs(
+        tonedBuf,
+        STUDIO_ZERO_NOISE_NR.targetLufs,
+        STUDIO_ZERO_NOISE_NR.ceilingDb
+      );
+
+      // Update status text in Noise Reduction card cleanly
+      noisePrintStatus.textContent = `Cleaned with ${engineLabel} (48 kHz, 480-sample neural frames — no spectral buzz).`;
       noisePrintStatus.classList.add("has-print");
-    } else {
-      noisePrintStatus.textContent =
-        "Pure Vocal Focus: Noise reduction & EQ bypassed — gentle 2:1 opto leveler + -14.0 LUFS / -1.0 dBTP limiter applied.";
-      noisePrintStatus.classList.remove("has-print");
+    } catch (wasmErr) {
+      if (wasmErr && wasmErr.name === "AbortError") throw wasmErr;
+
+      // FALLBACK PATH: WASM failed to load on older device — announce via aria-live & run two-pass spectral
+      usedFallback = true;
+      engineLabel = "Two-Pass Spectral Fallback";
+      console.warn("RNNoise WASM failed, falling back to two-pass spectral subtraction:", wasmErr);
+      announce(
+        "AI neural model could not load on this device. Falling back to two-pass spectral noise reduction."
+      );
+      if (simpleModeStatus) {
+        simpleModeStatus.textContent =
+          "AI WASM unavailable — falling back to two-pass spectral noise reduction…";
+      }
+
+      const hpBuf = ctx.createBuffer(
+        baseBuffer.numberOfChannels,
+        baseBuffer.length,
+        baseBuffer.sampleRate
+      );
+      for (let c = 0; c < baseBuffer.numberOfChannels; c++) {
+        hpBuf.getChannelData(c).set(
+          applyHighpass18dB(baseBuffer.getChannelData(c), 90, baseBuffer.sampleRate)
+        );
+      }
+      preHpBakedIn = true;
+
+      setSimpleProgress(14, "Fallback: Profiling quietest noise floor");
+      const win = await findQuietestWindowAsync(hpBuf, 1.0, {
+        minWindowSec: 0.4,
+        preHighpassHz: 0,
+        fallbackPercent: 0.10,
+      });
+      if (controller.signal.aborted) {
+        const err = new Error("Automatic cleaning cancelled.");
+        err.name = "AbortError";
+        throw err;
+      }
+      selection = { start: win.startSec, end: win.endSec };
+      engine.setSelection(selection);
+      updateSelectionUI();
+
+      const p1 = captureNoisePrint(hpBuf, selection.start, selection.end, {
+        preHighpassHz: 0,
+        fallbackWindows: win.fallbackWindows,
+      });
+      noisePrint = p1;
+      noisePrintStatus.textContent = formatNoiseProfileStatus(win, p1);
+      noisePrintStatus.classList.add("has-print");
+
+      const pass1Buf = await applyNoisePrintToBufferAsync(ctx, hpBuf, p1, {
+        reductionPercent: STUDIO_ZERO_NOISE_NR.reductionPercent,
+        reduceByDb: STUDIO_ZERO_NOISE_NR.reduceByDb,
+        roomTonePercent: 0,
+        preHighpassHz: 0,
+        residualFloorDb: STUDIO_ZERO_NOISE_NR.residualFloorDb,
+        hfTemporalSmooth: STUDIO_ZERO_NOISE_NR.hfTemporalSmooth,
+        alphaOverride: STUDIO_ZERO_NOISE_NR.alphaOverride,
+        spectralFloorBeta: STUDIO_ZERO_NOISE_NR.spectralFloorBeta,
+        continuousActiveAlpha: true,
+        vocalProtectEnabled: true,
+        transientRelaxMs: STUDIO_ZERO_NOISE_NR.transientRelaxMs,
+        fanMode: true,
+        signal: controller.signal,
+        onProgress: ({ percent }) => {
+          setSimpleProgress(14 + percent * 0.24, "Fallback Pass 1: Spectral subtraction");
+        },
+      });
+
+      const p2 = captureNoisePrint(pass1Buf, selection.start, selection.end, {
+        preHighpassHz: 0,
+        fallbackWindows: win.fallbackWindows,
+      });
+      const pass2Buf = await applyNoisePrintToBufferAsync(ctx, pass1Buf, p2, {
+        reductionPercent: STUDIO_ZERO_NOISE_NR.reductionPercent,
+        reduceByDb: STUDIO_ZERO_NOISE_NR.reduceByDb,
+        roomTonePercent: 0,
+        preHighpassHz: 0,
+        residualFloorDb: STUDIO_ZERO_NOISE_NR.residualFloorDb,
+        hfTemporalSmooth: STUDIO_ZERO_NOISE_NR.hfTemporalSmooth,
+        alphaOverride: STUDIO_ZERO_NOISE_NR.alphaOverride,
+        spectralFloorBeta: STUDIO_ZERO_NOISE_NR.spectralFloorBeta,
+        continuousActiveAlpha: true,
+        vocalProtectEnabled: true,
+        transientRelaxMs: STUDIO_ZERO_NOISE_NR.transientRelaxMs,
+        fanMode: true,
+        signal: controller.signal,
+        onProgress: ({ percent }) => {
+          setSimpleProgress(38 + percent * 0.22, "Fallback Pass 2: Residual hum removal");
+        },
+      });
+
+      const fbChannels = Array.from({ length: pass2Buf.numberOfChannels }, (_, c) =>
+        new Float32Array(pass2Buf.getChannelData(c))
+      );
+      await applyBackgroundVoiceSuppressionAsync(
+        fbChannels,
+        pass2Buf.sampleRate,
+        STUDIO_ZERO_NOISE_NR.bgVoiceStrength,
+        {
+          thresholdDb: STUDIO_ZERO_NOISE_NR.bgVoiceThresholdDb,
+          vocalEndHz: STUDIO_ZERO_NOISE_NR.bgVoiceEndHz,
+          signal: controller.signal,
+          onProgress: (p) => setSimpleProgress(60 + p * 0.14, "Fallback: Isolating main speaker"),
+        }
+      );
+
+      const autoThresh = estimateAdaptiveGateThresholdDb(fbChannels, pass2Buf.sampleRate, {
+        marginDb: STUDIO_ZERO_NOISE_NR.fallbackGateMarginDb,
+        minThreshDb: STUDIO_ZERO_NOISE_NR.fallbackGateMinThreshDb,
+        maxThreshDb: STUDIO_ZERO_NOISE_NR.fallbackGateMaxThreshDb,
+      });
+      applySoftDownwardExpander(fbChannels, pass2Buf.sampleRate, {
+        thresholdDb: autoThresh,
+        ratio: STUDIO_ZERO_NOISE_NR.fallbackGateRatio,
+        floorDb: STUDIO_ZERO_NOISE_NR.fallbackGateFloorDb,
+        attackMs: STUDIO_ZERO_NOISE_NR.fallbackGateAttackMs,
+        holdMs: STUDIO_ZERO_NOISE_NR.fallbackGateHoldMs,
+        releaseMs: STUDIO_ZERO_NOISE_NR.fallbackGateReleaseMs,
+        fadeOutMs: STUDIO_ZERO_NOISE_NR.gateFadeOutMs,
+      });
+      applyStudioDeEsser(fbChannels, pass2Buf.sampleRate, {
+        centerHz: STUDIO_ZERO_NOISE_NR.deEsserCenterHz,
+        q: 0.75,
+        maxCutDb: STUDIO_ZERO_NOISE_NR.deEsserCutDb,
+      });
+      gateLabel = `${autoThresh} dB (8:1 fallback)`;
+
+      const preTone = ctx.createBuffer(
+        pass2Buf.numberOfChannels,
+        pass2Buf.length,
+        pass2Buf.sampleRate
+      );
+      for (let c = 0; c < fbChannels.length; c++) {
+        preTone.getChannelData(c).set(fbChannels[c]);
+      }
+      setSimpleProgress(86, "Fallback: Studio tone EQ, 3:1 compressor & -14 LUFS");
+      tonedBuf = await applyStudioZeroNoiseToneOffline(preTone);
+      await normalizeBufferToLufs(
+        tonedBuf,
+        STUDIO_ZERO_NOISE_NR.targetLufs,
+        STUDIO_ZERO_NOISE_NR.ceilingDb
+      );
     }
 
-    // Mark compressor bypassed in live rack so playback/export does not double-compress,
-    // while keeping all toggles visible so the user can re-enable EQ or RNNoise manually anytime.
-    effectsRack = effectsRack.map((mod) =>
-      mod.id === "compressor"
-        ? {
-            ...mod,
-            enabled: false,
-            desc: "Gentle 2:1 Opto Leveler applied (20ms / 180ms)",
-          }
-        : mod
-    );
+    // Bypass baked-in rack modules so live playback & export never double-process
+    effectsRack = effectsRack.map((mod) => ({
+      ...mod,
+      enabled: false,
+      desc:
+        mod.id === "noisegate"
+          ? `Soft gate applied (${gateLabel})`
+          : `${mod.desc} (applied)`,
+    }));
     renderEffectsRack();
     engine.setRack(effectsRack, { rebuild: true });
 
@@ -3031,24 +3175,26 @@ async function runStudioZeroNoisePipeline({ triggerSource = "simple" } = {}) {
       updateSimpleCompareLabel();
     }
     if (rackStatusSub) {
-      rackStatusSub.textContent = usedRnnoise
-        ? `Applied ${engineLabel} + 2:1 Opto Leveler + -14.0 LUFS / -1.0 dBTP limiter.`
-        : "Pure Vocal Focus applied — EQ & NR bypassed; Gentle 2:1 Opto Leveler + -14.0 LUFS / -1.0 dBTP limiter.";
+      const enhPct = aiEnhanceEnabled ? aiEnhanceStrength : 0;
+      rackStatusSub.textContent = usedFallback
+        ? `Studio Narration (Zero Noise) applied via spectral fallback — gate ${gateLabel}, -14.0 LUFS.`
+        : `Studio Narration (Zero Noise) applied via ${engineLabel} — 75Hz HPF, 10ms LA -52dB gate, HD detail ${enhPct}% (2:1 opto), -14.0 LUFS.`;
     }
     if (simpleModeStatus) {
-      simpleModeStatus.textContent = usedRnnoise
-        ? `Done with ${engineLabel}! 2:1 opto leveler, -14 LUFS / -1.0 dBTP. Press A to compare or D to download.`
-        : "Done! Pure Vocal Focus (EQ & NR bypassed) — 2:1 opto leveler, -14 LUFS / -1.0 dBTP. Press A to compare or D to download.";
+      const enhPct = aiEnhanceEnabled ? aiEnhanceStrength : 0;
+      simpleModeStatus.textContent = usedFallback
+        ? `Done (Spectral Fallback)! Gate ${gateLabel}, -14 LUFS / -1.0 dBTP. Press A to compare or D to download.`
+        : `Done with ${engineLabel}! Zero-cut 10ms lookahead gate, HD detail ${enhPct}%, -14 LUFS. Press A to compare or D to download.`;
     }
     announce(
-      usedRnnoise
-        ? `Done! Cleaned with RNNoise AI, gentle 2 to 1 opto leveler, and minus 14 LUFS normalization with minus 1 dB true-peak limiter. Press A to compare Original and Reduced, or D to download your clean WAV.`
-        : `Done! Pure Vocal Focus complete with EQ and noise reduction bypassed, gentle 2 to 1 opto leveler, and minus 14 LUFS normalization with minus 1 dB true-peak limiter. Press A to compare Original and Reduced, or D to download your WAV.`
+      usedFallback
+        ? `Done using two-pass spectral fallback. Press A to compare Original and Reduced, or D to download your clean WAV.`
+        : `Done! Audio cleaned with Studio Narration Zero Noise: 75 Hertz 12 dB per octave filter, RNNoise AI neural denoiser, 10 millisecond lookahead minus 52 decibel 2.5 to 1 soft gate, HD vocal detail and 10 percent exciter at ${aiEnhanceEnabled ? aiEnhanceStrength : 0} percent, smart 4.5 dB de-esser, gentle 2 to 1 opto leveler, and minus 14 LUFS normalization with minus 1 dB true-peak limiter. Press A to compare Original and Reduced, or D to download your clean WAV.`
     );
     showToast(
-      usedRnnoise
-        ? "RNNoise AI + Pure Vocal Focus complete — ready to compare and download!"
-        : "Pure Vocal Focus complete (EQ & NR bypassed, -14 LUFS / -1.0 dBTP) — ready to download!",
+      usedFallback
+        ? "Cleaned with two-pass spectral fallback — ready to compare & download!"
+        : "RNNoise AI neural cleanup complete — ready to compare and download!",
       3600,
       { skipAnnounce: true }
     );
@@ -3556,7 +3702,6 @@ previewPanel = createBeforeAfterPreviewController({
     transientRelaxMs: AUDIOLAB_CLEAN_NR.transientRelaxMs,
     preHpBakedIn,
     fanMode: activeFanMode,
-    aiNoiseEnabled,
     targetLufs: activeTargetLufs,
     rack: effectsRack,
   }),
