@@ -1,0 +1,1423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0E0E10" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <title>VocalClean — Pro Audio Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a href="#main-controls" class="skip-link">Skip to main controls</a>
+
+  <div id="app-root" class="studio-shell">
+    <!-- Persistent visually-hidden live announcer for screen readers -->
+    <div id="sr-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- Header -->
+    <header class="studio-header">
+      <h1 class="sr-only">VocalClean Pro Audio Studio</h1>
+      <a href="/" class="brand-logo-link" aria-label="VocalClean Home">
+        <svg class="brand-logo-svg" viewBox="0 0 190 40" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">
+          <defs>
+            <linearGradient id="vc-bar-grad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#5E3BEE" />
+              <stop offset="100%" stop-color="#4324D6" />
+            </linearGradient>
+          </defs>
+          <g fill="url(#vc-bar-grad)">
+            <rect x="2" y="5" width="5" height="16" rx="2.5" />
+            <rect x="10" y="10" width="5" height="18" rx="2.5" />
+            <rect x="18" y="14" width="5" height="21" rx="2.5" />
+            <rect x="26" y="10" width="5" height="18" rx="2.5" />
+            <rect x="34" y="5" width="5" height="16" rx="2.5" />
+          </g>
+          <text
+            x="49"
+            y="27"
+            fill="#F4F4F5"
+            font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+            font-size="22"
+            font-weight="700"
+            letter-spacing="-0.6"
+          >VocalClean</text>
+        </svg>
+      </a>
+
+      <div class="header-actions">
+        <button id="btn-open-record" class="hdr-btn" type="button" aria-label="Open Record Voice panel">
+          <span class="hdr-dot" aria-hidden="true"></span>
+          <span>Record</span>
+        </button>
+        <button id="btn-open-upload" class="hdr-btn" type="button" aria-label="Open Upload Audio panel">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+          <span>Import</span>
+        </button>
+        <button
+          id="btn-open-guide"
+          class="hdr-btn hdr-guide-btn"
+          type="button"
+          aria-label="Open VocalClean Guide"
+          aria-haspopup="dialog"
+          aria-controls="guide-modal"
+          aria-expanded="false"
+        >
+          <span class="guide-q-mark" aria-hidden="true">?</span>
+          <span>Guide</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Dismissible First-Time Hint -->
+    <div id="guide-hint" class="guide-hint" role="note">
+      <button id="btn-hint-open-guide" class="guide-hint-trigger" type="button">
+        <span class="guide-hint-dot" aria-hidden="true"></span>
+        <span>First time here? Tap <strong>? Guide</strong></span>
+      </button>
+      <button id="btn-dismiss-hint" class="guide-hint-close" type="button" aria-label="Dismiss guide tip">
+        <span aria-hidden="true">&times;</span>
+      </button>
+    </div>
+
+    <main id="main-controls" class="studio-main" tabindex="-1">
+
+    <!-- Simple Mode (One-Tap Clean) Accessible 3-Step Quick Flow -->
+    <section id="simple-mode-bar" class="panel-card simple-mode-bar" aria-labelledby="simple-mode-title">
+      <div class="simple-mode-head">
+        <div>
+          <h2 id="simple-mode-title" class="simple-mode-title">Simple Mode (One-Tap Clean)</h2>
+          <p id="simple-mode-status" class="simple-mode-sub" aria-live="polite">
+            Pre-selected default: <strong>Studio Narration (Zero Noise)</strong> &bull; RNNoise AI &bull; Studio Vocal Enhance 80% &bull; De-Echo/Reverb 40% &bull; -14 LUFS.
+          </p>
+        </div>
+        <span class="simple-shortcut-hint" aria-label="Keyboard shortcuts">
+          <code>Space</code> Play &bull; <code>A</code> A/B &bull; <code>C</code> Clean &bull; <code>D</code> Download &bull; <code>G</code> Guide
+        </span>
+      </div>
+
+      <div class="simple-steps-grid">
+        <button
+          id="btn-simple-upload"
+          class="simple-step-btn"
+          type="button"
+          aria-label="Step 1: Upload your audio file"
+        >
+          <span class="simple-step-num" aria-hidden="true">1</span>
+          <span class="simple-step-copy">
+            <span class="simple-step-label">Upload Audio File</span>
+            <span class="simple-step-desc">Supports .mp3, .wav, .m4a</span>
+          </span>
+        </button>
+
+        <button
+          id="btn-simple-clean"
+          class="simple-step-btn simple-step-primary"
+          type="button"
+          aria-label="Step 2: Clean my audio automatically"
+          disabled
+        >
+          <span id="spinner-simple-clean" class="spinner" aria-hidden="true" hidden></span>
+          <span class="simple-step-num" aria-hidden="true">2</span>
+          <span class="simple-step-copy">
+            <span class="simple-step-label">Clean My Audio Automatically</span>
+            <span class="simple-step-desc">RNNoise AI • Vocal Enhance 80% • Dual Comp • -14 LUFS</span>
+          </span>
+        </button>
+
+        <div class="simple-step-pair" role="group" aria-label="Step 3: Compare and download clean WAV">
+          <button
+            id="btn-simple-compare"
+            class="simple-step-btn simple-step-half"
+            type="button"
+            aria-label="Step 3: Play Original or Reduced audio to compare"
+            disabled
+          >
+            <span class="simple-step-num" aria-hidden="true">3</span>
+            <span class="simple-step-copy">
+              <span id="simple-compare-label" class="simple-step-label">Play Original / Reduced</span>
+              <span class="simple-step-desc">Shortcut: A to switch</span>
+            </span>
+          </button>
+
+          <button
+            id="btn-simple-download"
+            class="simple-step-btn simple-step-half simple-step-download"
+            type="button"
+            aria-label="Step 3: Download clean WAV file"
+            disabled
+          >
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span class="simple-step-copy">
+              <span class="simple-step-label">Download Clean WAV</span>
+              <span class="simple-step-desc">Shortcut: D</span>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <div id="simple-progress-box" class="nr-progress-box" hidden>
+        <div class="nr-progress-head">
+          <span id="simple-progress-text" class="nr-progress-text" aria-live="polite">Cleaning automatically… 0%</span>
+          <button id="btn-cancel-simple" class="nr-cancel-btn" type="button" aria-label="Cancel automatic audio cleaning">
+            Cancel
+          </button>
+        </div>
+        <div
+          id="simple-progress-track"
+          class="nr-meter-track"
+          role="progressbar"
+          aria-label="Automatic audio cleaning progress"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+        >
+          <div id="simple-progress-bar" class="nr-meter-fill" style="width: 0%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Top Transport Bar -->
+    <section class="transport-bar" aria-label="Transport controls">
+      <div class="transport-group transport-primary">
+        <button
+          id="transport-play"
+          class="tr-btn tr-play"
+          type="button"
+          aria-label="Play audio"
+          title="Play / Pause (Space)"
+          disabled
+        >
+          <svg id="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <polygon points="6 4 20 12 6 20 6 4" />
+          </svg>
+          <svg id="icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden>
+            <rect x="6" y="4" width="4" height="16" rx="1" />
+            <rect x="14" y="4" width="4" height="16" rx="1" />
+          </svg>
+        </button>
+
+        <button
+          id="transport-stop"
+          class="tr-btn"
+          type="button"
+          aria-label="Stop"
+          title="Stop"
+          disabled
+        >
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="6" y="6" width="12" height="12" rx="2" />
+          </svg>
+        </button>
+
+        <button
+          id="transport-record"
+          class="tr-btn tr-rec"
+          type="button"
+          aria-label="Record voice"
+          title="Record Voice"
+        >
+          <span class="rec-dot" aria-hidden="true"></span>
+        </button>
+
+        <button
+          id="transport-loop"
+          class="tr-btn"
+          type="button"
+          aria-label="Toggle loop"
+          aria-pressed="false"
+          title="Loop (selection or full clip)"
+          disabled
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="17 1 21 5 17 9" />
+            <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+            <polyline points="7 23 3 19 7 15" />
+            <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Timecode Display -->
+      <div class="timecode-box" aria-label="Playhead timecode">
+        <span id="timecode-current" class="timecode-main">00:00.000</span>
+        <span class="timecode-sep">/</span>
+        <span id="timecode-total" class="timecode-total">00:00.000</span>
+      </div>
+
+      <!-- Zoom & History -->
+      <div class="transport-group transport-utils">
+        <div class="zoom-group" role="group" aria-label="Waveform zoom">
+          <button id="zoom-out" class="tr-btn tr-sm" type="button" aria-label="Zoom out" title="Zoom Out" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              <line x1="8" y1="11" x2="14" y2="11" />
+            </svg>
+          </button>
+          <span id="zoom-label" class="zoom-label">1x</span>
+          <button id="zoom-in" class="tr-btn tr-sm" type="button" aria-label="Zoom in" title="Zoom In" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              <line x1="11" y1="8" x2="11" y2="14" />
+              <line x1="8" y1="11" x2="14" y2="11" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="history-group" role="group" aria-label="Undo and Redo">
+          <button id="btn-undo" class="tr-btn tr-sm" type="button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 7v6h6" />
+              <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
+            </svg>
+          </button>
+          <button id="btn-redo" class="tr-btn tr-sm" type="button" aria-label="Redo" title="Redo (Ctrl+Y)" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 7v6h-6" />
+              <path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Global Status / Error Banner -->
+    <p id="studio-toast" class="studio-toast" role="status" aria-live="polite" hidden></p>
+    <p id="studio-error" class="studio-error" role="alert" aria-live="assertive" hidden></p>
+
+    <!-- Source / Recorder Drawer -->
+    <section id="source-drawer" class="panel-card source-drawer" aria-label="Audio source">
+      <div class="source-tabs" role="tablist" aria-label="Audio source">
+        <button id="src-tab-upload" class="src-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="src-panel-upload" tabindex="0">
+          Upload Audio
+        </button>
+        <button id="src-tab-record" class="src-tab" type="button" role="tab" aria-selected="false" aria-controls="src-panel-record" tabindex="-1">
+          Record Voice
+        </button>
+        <button id="btn-close-drawer" class="drawer-close" type="button" aria-label="Close source panel" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Upload Audio Source Panel -->
+      <div id="src-panel-upload" class="source-body" role="tabpanel" aria-labelledby="src-tab-upload">
+        <input
+          id="audio-file-input"
+          class="sr-only"
+          type="file"
+          accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.webm,.wma,.mpeg,.mpga,.opus"
+          aria-label="Choose an audio file to upload"
+        />
+        <button
+          id="dropzone"
+          class="dropzone"
+          type="button"
+          aria-label="Upload an MP3, WAV, or M4A audio file"
+        >
+          <span class="dropzone-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 18V5l12-2v13" />
+              <circle cx="6" cy="18" r="3" />
+              <circle cx="18" cy="16" r="3" />
+            </svg>
+          </span>
+          <span class="dropzone-title">Drop an audio file to open in the studio</span>
+          <span class="dropzone-sub">or tap to browse (.mp3, .wav, .m4a)</span>
+        </button>
+
+        <div class="sample-row">
+          <span class="sample-row-label">Try Sample Test Audio:</span>
+          <div class="sample-chips">
+            <button class="sample-chip" type="button" data-sample="fan">Fan + Voice Test</button>
+            <button class="sample-chip" type="button" data-sample="hiss">Static Hiss + Voice Test</button>
+            <button class="sample-chip" type="button" data-sample="hum">Room Hum + Quiet Voice Test</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Record Voice Source Panel (with Live RNNoise 48kHz AudioWorklet) -->
+      <div id="src-panel-record" class="source-body" role="tabpanel" aria-labelledby="src-tab-record" hidden>
+        <div class="live-rec-row">
+          <div class="live-focus-info">
+            <div class="live-focus-title-row">
+              <span id="voice-focus-label" class="live-focus-label">Real-time Voice Focus</span>
+              <span id="live-ai-badge" class="ai-badge" hidden>RNNoise AI</span>
+            </div>
+            <span class="live-focus-desc">Live RNNoise AI (48kHz), 100Hz HP &amp; subtle compressor</span>
+          </div>
+          <button
+            id="voice-focus-toggle"
+            class="switch-btn is-on"
+            type="button"
+            role="switch"
+            aria-checked="true"
+            aria-labelledby="voice-focus-label"
+          >
+            <span class="switch-thumb" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <div class="recorder-stage">
+          <div class="recorder-metrics">
+            <p id="record-status" class="rec-status">Tap to record directly into the editor</p>
+            <p id="record-timer" class="rec-timer">00:00</p>
+          </div>
+          <div class="live-wave-box" aria-hidden="true">
+            <canvas id="live-wave-canvas" width="440" height="56"></canvas>
+          </div>
+          <button
+            id="record-btn"
+            class="record-circle"
+            type="button"
+            aria-label="Start recording"
+            aria-pressed="false"
+          >
+            <span class="record-circle-inner"></span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Waveform & Spectral Editor -->
+    <section id="editor-workspace" class="panel-card editor-card" aria-label="Audio waveform editor" hidden>
+      <p id="track-sr-summary" class="sr-only">No audio loaded.</p>
+      <div class="editor-header">
+        <div class="track-meta-wrap">
+          <p id="track-name" class="track-name">Untitled.wav</p>
+          <p id="track-specs" class="track-specs">48.0 kHz • Mono • 00:00.000</p>
+        </div>
+        <div class="editor-header-right">
+          <div id="ab-compare-group" class="ab-toggle" role="group" aria-label="Compare Original and Cleaned audio" hidden>
+            <button id="btn-ab-original" class="ab-btn" type="button" aria-label="Switch to Original audio" aria-pressed="false">Original</button>
+            <button id="btn-ab-cleaned" class="ab-btn is-active" type="button" aria-label="Switch to Cleaned audio" aria-pressed="true">Cleaned</button>
+          </div>
+          <span id="selection-readout" class="sel-pill" hidden>Sel: 00:00.000 – 00:00.000</span>
+          <button
+            id="btn-toggle-spectral"
+            class="toggle-chip"
+            type="button"
+            aria-label="Toggle Spectral Frequency Display"
+            aria-pressed="false"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M3 12h2l2-7 4 14 3-9 2 4 2-2h3" />
+            </svg>
+            <span>Spectral Display</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Scrollable Zoomable Canvas Viewport -->
+      <div id="wave-viewport" class="wave-viewport">
+        <div id="wave-inner" class="wave-inner">
+          <div class="canvas-wrap wave-wrap">
+            <canvas id="waveform-canvas" height="176" aria-hidden="true"></canvas>
+          </div>
+          <div id="spectral-wrap" class="canvas-wrap spectral-wrap" hidden>
+            <div class="spectral-axis" aria-hidden="true">
+              <span>12k</span>
+              <span>4k</span>
+              <span>1k</span>
+              <span>250</span>
+              <span>40Hz</span>
+            </div>
+            <canvas id="spectral-canvas" height="128" aria-hidden="true"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <p class="editor-hint">
+        Drag waveform, or use Select All / Start-End time inputs.
+      </p>
+
+      <!-- Quick Edit Toolbar -->
+      <div class="quick-edit-bar" role="toolbar" aria-label="Waveform edit tools">
+        <button id="edit-trim" class="edit-btn" type="button" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="6" cy="6" r="3" />
+            <circle cx="6" cy="18" r="3" />
+            <line x1="20" y1="4" x2="8.12" y2="15.88" />
+            <line x1="14.47" y1="14.48" x2="20" y2="20" />
+            <line x1="8.12" y1="8.12" x2="12" y2="12" />
+          </svg>
+          <span>Trim to Selection</span>
+        </button>
+
+        <button id="edit-delete" class="edit-btn" type="button" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="3 6 5 6 21 6" />
+            <path d="M19 6l-1 14H6L5 6" />
+            <path d="M10 11v6" />
+            <path d="M14 11v6" />
+          </svg>
+          <span>Delete Selection</span>
+        </button>
+
+        <button id="edit-silence" class="edit-btn" type="button" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+          <span>Silence / Mute</span>
+        </button>
+
+        <button id="edit-select-all" class="edit-btn edit-btn-select-all" type="button" aria-label="Select All audio" title="Select All (Ctrl+A)">
+          <span>Select All</span>
+        </button>
+
+        <button id="edit-clear-sel" class="edit-btn edit-btn-ghost" type="button" disabled>
+          <span>Clear Selection</span>
+        </button>
+      </div>
+
+      <!-- Accessible Non-Visual Start / End Time Selection -->
+      <form id="selection-range-form" class="sel-range-bar" aria-label="Select audio range by time" novalidate>
+        <div class="sel-field">
+          <label for="sel-start-input" class="sel-field-label">Selection Start (seconds or MM:SS)</label>
+          <input
+            id="sel-start-input"
+            class="sel-input"
+            type="text"
+            inputmode="decimal"
+            placeholder="00:00.000"
+            autocomplete="off"
+          />
+        </div>
+        <div class="sel-field">
+          <label for="sel-end-input" class="sel-field-label">Selection End (seconds or MM:SS)</label>
+          <input
+            id="sel-end-input"
+            class="sel-input"
+            type="text"
+            inputmode="decimal"
+            placeholder="00:00.000"
+            autocomplete="off"
+          />
+        </div>
+        <button id="btn-apply-sel" class="btn btn-secondary sel-apply-btn" type="submit">
+          Apply Selection
+        </button>
+      </form>
+    </section>
+
+    <!-- Dedicated Voice / Noise Reduction Preview (Before vs. After) -->
+    <section id="preview-card" class="panel-card preview-card" aria-labelledby="preview-title" hidden>
+      <p id="preview-sr-summary" class="sr-only">Preview ready once audio is loaded.</p>
+
+      <div class="preview-head">
+        <div class="preview-title-wrap">
+          <h2 id="preview-title" class="card-title">Preview (Before vs. After)</h2>
+          <p id="preview-range-label" class="card-sub">Full track preview — select a region to audition just that spot</p>
+        </div>
+        <span id="preview-status-badge" class="preview-badge" aria-live="polite">Ready</span>
+      </div>
+
+      <!-- Dual Side-by-Side Mini Waveforms -->
+      <div class="preview-waves-grid">
+        <div class="mini-wave-card" id="mini-card-original">
+          <div class="mini-wave-head">
+            <span class="mini-wave-dot dot-muted" aria-hidden="true"></span>
+            <span class="mini-wave-label">Original Audio (Before)</span>
+            <span id="preview-orig-peak" class="mini-wave-peak">— dB</span>
+          </div>
+          <canvas id="preview-wave-original" class="mini-wave-canvas" height="72" aria-hidden="true"></canvas>
+        </div>
+
+        <div class="mini-wave-card is-reduced" id="mini-card-reduced">
+          <div class="mini-wave-head">
+            <span class="mini-wave-dot dot-cyan" aria-hidden="true"></span>
+            <span class="mini-wave-label">Reduced / Cleaned Audio (After)</span>
+            <span id="preview-red-peak" class="mini-wave-peak is-cyan">— dB</span>
+          </div>
+          <canvas id="preview-wave-reduced" class="mini-wave-canvas" height="72" aria-hidden="true"></canvas>
+        </div>
+      </div>
+
+      <!-- Lightweight Noise Removed Meter -->
+      <div class="nr-meter-box" aria-label="Noise removed meter">
+        <div class="nr-meter-head">
+          <span class="nr-meter-label">Noise Removed Meter</span>
+          <span id="preview-nr-readout" class="nr-meter-value">Est. 0.0 dB reduced</span>
+        </div>
+        <div class="nr-meter-track" aria-hidden="true">
+          <div id="preview-nr-bar" class="nr-meter-fill" style="width: 0%"></div>
+        </div>
+        <p id="preview-peak-summary" class="nr-meter-sub">Peak level: Original — dB • Reduced — dB</p>
+      </div>
+
+      <!-- Interactive Preview Controls -->
+      <div class="preview-controls-bar">
+        <div class="preview-ab-group" role="group" aria-label="Preview A/B audio mode">
+          <button
+            id="btn-prev-original"
+            class="preview-ab-btn"
+            type="button"
+            aria-label="Switch to Original audio"
+            aria-pressed="false"
+          >
+            Original
+          </button>
+          <button
+            id="btn-prev-reduced"
+            class="preview-ab-btn is-active"
+            type="button"
+            aria-label="Switch to Reduced audio"
+            aria-pressed="true"
+          >
+            Reduced
+          </button>
+        </div>
+
+        <div class="preview-transport-btns">
+          <button
+            id="btn-prev-play"
+            class="btn btn-primary preview-play-btn"
+            type="button"
+            aria-label="Play reduced preview"
+          >
+            <svg id="prev-icon-play" class="btn-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <polygon points="6 4 20 12 6 20 6 4" />
+            </svg>
+            <svg id="prev-icon-pause" class="btn-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden>
+              <rect x="6" y="4" width="4" height="16" rx="1" />
+              <rect x="14" y="4" width="4" height="16" rx="1" />
+            </svg>
+            <span id="prev-play-label">Preview Play</span>
+          </button>
+
+          <button
+            id="btn-prev-stop"
+            class="btn btn-secondary preview-sec-btn"
+            type="button"
+            aria-label="Stop preview"
+          >
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <rect x="6" y="6" width="12" height="12" rx="2" />
+            </svg>
+            <span>Stop</span>
+          </button>
+
+          <button
+            id="btn-prev-loop"
+            class="btn btn-secondary preview-sec-btn"
+            type="button"
+            aria-label="Toggle preview loop"
+            aria-pressed="false"
+          >
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="17 1 21 5 17 9" />
+              <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+              <polyline points="7 23 3 19 7 15" />
+              <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+            </svg>
+            <span>Loop</span>
+          </button>
+
+          <button
+            id="btn-prev-refresh"
+            class="btn btn-secondary preview-sec-btn"
+            type="button"
+            aria-label="Refresh reduced preview"
+            title="Re-render reduced preview"
+          >
+            <span>Refresh</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Studio Rack Grid (Noise Reduction + Effects Rack) -->
+    <div id="studio-panels" class="studio-grid" hidden>
+      <!-- Adobe Audition-Style Noise Reduction Card -->
+      <section class="panel-card rack-card" aria-labelledby="nr-title">
+        <div class="card-head">
+          <div>
+            <h2 id="nr-title" class="card-title">Noise Reduction (Process)</h2>
+            <p class="card-sub">Capture a noisy region, then subtract its frequency print</p>
+          </div>
+          <button
+            id="nr-process-toggle"
+            class="switch-btn is-on"
+            type="button"
+            role="switch"
+            aria-checked="true"
+            aria-label="Enable Noise Reduction Process"
+            disabled
+          >
+            <span class="switch-thumb" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <div class="nr-print-box">
+          <div class="nr-print-actions">
+            <button id="btn-capture-print" class="btn btn-secondary btn-capture" type="button" disabled>
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 12h3l2-6 4 12 3-8 2 4 2-2h4" />
+              </svg>
+              <span>Capture Noise Print</span>
+            </button>
+            <button
+              id="btn-auto-pick-noise"
+              class="btn btn-secondary btn-auto-pick"
+              type="button"
+              aria-label="Auto-pick quietest noise profile segment"
+            >
+              <span>Auto-Pick Quietest Spot</span>
+            </button>
+          </div>
+          <p id="noise-print-status" class="print-status">
+            Highlight a quiet noisy section on the waveform and click Capture Noise Print.
+          </p>
+        </div>
+
+        <div class="slider-stack">
+          <div class="slider-item">
+            <div class="slider-head">
+              <label for="slider-nr-percent">Noise Reduction %</label>
+              <span id="val-nr-percent" class="slider-val">80%</span>
+            </div>
+            <input
+              id="slider-nr-percent"
+              class="studio-slider"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              value="80"
+              aria-label="Noise Reduction percentage"
+              aria-valuetext="Noise Reduction: 80 percent"
+            />
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-head">
+              <label for="slider-nr-db">Reduce By dB</label>
+              <span id="val-nr-db" class="slider-val">16 dB</span>
+            </div>
+            <input
+              id="slider-nr-db"
+              class="studio-slider"
+              type="range"
+              min="0"
+              max="30"
+              step="1"
+              value="16"
+              aria-label="Reduce By decibels"
+              aria-valuetext="Reduce By: 16 decibels"
+            />
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-head">
+              <label for="slider-room-tone">Room Tone / Naturalness</label>
+              <span id="val-room-tone" class="slider-val">10%</span>
+            </div>
+            <input
+              id="slider-room-tone"
+              class="studio-slider"
+              type="range"
+              min="0"
+              max="35"
+              step="1"
+              value="10"
+              aria-label="Room Tone and Naturalness blend percentage"
+              aria-valuetext="Room Tone and Naturalness: 10 percent"
+            />
+          </div>
+        </div>
+
+        <div class="nr-actions">
+          <button id="btn-apply-nr" class="btn btn-primary" type="button" disabled>
+            <span id="spinner-nr" class="spinner" aria-hidden="true" hidden></span>
+            <span>Apply Noise Reduction</span>
+          </button>
+
+          <div id="nr-progress-box" class="nr-progress-box" hidden>
+            <div class="nr-progress-head">
+              <span id="nr-progress-text" class="nr-progress-text" aria-live="polite">Cleaning audio… 0%</span>
+              <button id="btn-cancel-nr" class="nr-cancel-btn" type="button" aria-label="Cancel noise reduction">
+                Cancel
+              </button>
+            </div>
+            <div
+              id="nr-progress-track"
+              class="nr-meter-track"
+              role="progressbar"
+              aria-label="Noise reduction progress"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+            >
+              <div id="nr-progress-bar" class="nr-meter-fill" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <button id="btn-rnnoise-clean" class="btn btn-secondary" type="button">
+            <span id="spinner-ai" class="spinner" aria-hidden="true" hidden></span>
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3Z" />
+            </svg>
+            <span>RNNoise AI Clean</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- AI Noise, Echo & Reverb Remover Card -->
+      <section id="ai-suite-card" class="panel-card rack-card" aria-labelledby="ai-suite-title">
+        <div class="card-head">
+          <div>
+            <h2 id="ai-suite-title" class="card-title">AI Noise, Echo &amp; Reverb Remover</h2>
+            <p class="card-sub">Remove background noise, room echo &amp; hollow reverb while keeping your voice natural</p>
+          </div>
+          <span class="ai-badge">All-in-One</span>
+        </div>
+
+        <div class="ai-control-stack">
+          <div class="ai-control-row">
+            <div class="ai-control-top">
+              <div class="ai-control-label-wrap">
+                <label id="lbl-ai-noise" for="slider-ai-noise" class="ai-control-title">AI Noise Removal</label>
+                <span class="ai-control-desc">RNNoise WASM — removes fan, AC, wind &amp; hiss during speech</span>
+              </div>
+              <div class="ai-control-right">
+                <span id="val-ai-noise" class="slider-val" aria-hidden="true">88%</span>
+                <button
+                  id="ai-noise-toggle"
+                  class="switch-btn is-on"
+                  type="button"
+                  role="switch"
+                  aria-checked="true"
+                  aria-label="Enable AI Noise Removal"
+                >
+                  <span class="switch-thumb" aria-hidden="true"></span>
+                </button>
+              </div>
+            </div>
+            <input
+              id="slider-ai-noise"
+              class="studio-slider"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              value="88"
+              aria-label="AI Noise Removal strength"
+              aria-valuetext="AI Noise Removal strength: 88 percent"
+            />
+          </div>
+
+          <div class="ai-control-row">
+            <div class="ai-control-top">
+              <div class="ai-control-label-wrap">
+                <label id="lbl-ai-bgvoice" for="slider-ai-bgvoice" class="ai-control-title">Background Voice Removal</label>
+                <span class="ai-control-desc">Solo Voice Focus — suppresses overlapping chatter (300 Hz–3.5 kHz) while keeping main voice warm &amp; crisp</span>
+              </div>
+              <div class="ai-control-right">
+                <span id="val-ai-bgvoice" class="slider-val" aria-hidden="true">65%</span>
+                <button
+                  id="ai-bgvoice-toggle"
+                  class="switch-btn is-on"
+                  type="button"
+                  role="switch"
+                  aria-checked="true"
+                  aria-label="Enable Background Voice Removal (Solo Voice Focus)"
+                >
+                  <span class="switch-thumb" aria-hidden="true"></span>
+                </button>
+              </div>
+            </div>
+            <input
+              id="slider-ai-bgvoice"
+              class="studio-slider"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              value="65"
+              aria-label="Background Voice Removal strength"
+              aria-valuetext="Background Voice Removal strength: 65 percent"
+            />
+          </div>
+
+          <div class="ai-control-row">
+            <div class="ai-control-top">
+              <div class="ai-control-label-wrap">
+                <label id="lbl-ai-enhance" for="slider-ai-enhance" class="ai-control-title">Studio Vocal Enhance</label>
+                <span class="ai-control-desc">De-mud (250–400 Hz), warmth, 3.3 kHz exciter, 9 kHz air, fast de-esser &amp; dual-stage 2.5:1 / 4:1 broadcast compression</span>
+              </div>
+              <div class="ai-control-right">
+                <span id="val-ai-enhance" class="slider-val" aria-hidden="true">80%</span>
+                <button
+                  id="ai-enhance-toggle"
+                  class="switch-btn is-on"
+                  type="button"
+                  role="switch"
+                  aria-checked="true"
+                  aria-label="Enable Studio Vocal Enhance"
+                >
+                  <span class="switch-thumb" aria-hidden="true"></span>
+                </button>
+              </div>
+            </div>
+            <input
+              id="slider-ai-enhance"
+              class="studio-slider"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              value="80"
+              aria-label="Studio Vocal Enhance strength"
+              aria-valuetext="Studio Vocal Enhance strength: 80 percent"
+            />
+          </div>
+
+          <div class="ai-control-row">
+            <div class="ai-control-top">
+              <div class="ai-control-label-wrap">
+                <label id="lbl-ai-detail" for="slider-ai-detail" class="ai-control-title">Vocal Detail / Clarity</label>
+                <span class="ai-control-desc">Adobe Audition-style harmonic protection, warmth, mud cut, 3.1 kHz presence, air &amp; gentle 2.5:1 compressor</span>
+              </div>
+              <div class="ai-control-right">
+                <span id="val-ai-detail" class="slider-val" aria-hidden="true">75%</span>
+                <button
+                  id="ai-detail-toggle"
+                  class="switch-btn is-on"
+                  type="button"
+                  role="switch"
+                  aria-checked="true"
+                  aria-label="Enable Vocal Detail and Clarity enhancer"
+                >
+                  <span class="switch-thumb" aria-hidden="true"></span>
+                </button>
+              </div>
+            </div>
+            <input
+              id="slider-ai-detail"
+              class="studio-slider"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              value="75"
+              aria-label="Vocal Detail and Clarity strength"
+              aria-valuetext="Vocal Detail and Clarity strength: 75 percent"
+            />
+          </div>
+
+          <div class="ai-control-row">
+            <div class="ai-control-top">
+              <div class="ai-control-label-wrap">
+                <label id="lbl-ai-echo" for="slider-ai-echo" class="ai-control-title">Echo Remover (De-Echo)</label>
+                <span class="ai-control-desc">Reduces late slapback room reflections while preserving clarity</span>
+              </div>
+              <div class="ai-control-right">
+                <span id="val-ai-echo" class="slider-val" aria-hidden="true">40%</span>
+                <button
+                  id="ai-echo-toggle"
+                  class="switch-btn is-on"
+                  type="button"
+                  role="switch"
+                  aria-checked="true"
+                  aria-label="Enable Echo Remover"
+                >
+                  <span class="switch-thumb" aria-hidden="true"></span>
+                </button>
+              </div>
+            </div>
+            <input
+              id="slider-ai-echo"
+              class="studio-slider"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              value="40"
+              aria-label="Echo Remover strength"
+              aria-valuetext="Echo Remover strength: 40 percent"
+            />
+          </div>
+
+          <div class="ai-control-row">
+            <div class="ai-control-top">
+              <div class="ai-control-label-wrap">
+                <label id="lbl-ai-reverb" for="slider-ai-reverb" class="ai-control-title">Reverb Remover (De-Reverb)</label>
+                <span class="ai-control-desc">Tightens hollow/boxy room tails between syllables</span>
+              </div>
+              <div class="ai-control-right">
+                <span id="val-ai-reverb" class="slider-val" aria-hidden="true">40%</span>
+                <button
+                  id="ai-reverb-toggle"
+                  class="switch-btn is-on"
+                  type="button"
+                  role="switch"
+                  aria-checked="true"
+                  aria-label="Enable Reverb Remover"
+                >
+                  <span class="switch-thumb" aria-hidden="true"></span>
+                </button>
+              </div>
+            </div>
+            <input
+              id="slider-ai-reverb"
+              class="studio-slider"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              value="40"
+              aria-label="Reverb Remover strength"
+              aria-valuetext="Reverb Remover strength: 40 percent"
+            />
+          </div>
+        </div>
+
+        <p class="ai-natural-note">
+          EQ, DeEsser &amp; Compressor stay bypassed during AI Clean for natural tone with a gentle <code>-1.0 dBTP</code> limiter.
+        </p>
+
+        <div class="nr-actions">
+          <button
+            id="btn-ai-clean-all"
+            class="btn btn-primary"
+            type="button"
+            aria-label="Run AI Clean All for Noise, Echo, and Reverb"
+          >
+            <span id="spinner-ai-all" class="spinner" aria-hidden="true" hidden></span>
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3Z" />
+            </svg>
+            <span>AI Clean All (Noise + Echo + Reverb)</span>
+          </button>
+
+          <div id="ai-progress-box" class="nr-progress-box" hidden>
+            <div class="nr-progress-head">
+              <span id="ai-progress-text" class="nr-progress-text" aria-live="polite">Cleaning noise, echo &amp; reverb… 0%</span>
+              <button id="btn-cancel-ai" class="nr-cancel-btn" type="button" aria-label="Cancel AI noise, echo, and reverb cleaning">
+                Cancel
+              </button>
+            </div>
+            <div
+              id="ai-progress-track"
+              class="nr-meter-track"
+              role="progressbar"
+              aria-label="AI speech cleanup progress"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+            >
+              <div id="ai-progress-bar" class="nr-meter-fill" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Toggleable & Reorderable Effects Rack -->
+      <section class="panel-card rack-card effects-rack-card" aria-labelledby="rack-title">
+        <div class="card-head">
+          <div>
+            <h2 id="rack-title" class="card-title">Effects Rack</h2>
+            <p id="rack-status-sub" class="card-sub">Default Studio Narration (Zero Noise) active — 80Hz HPF, RNNoise AI, Studio Enhance 80%, De-Echo/Reverb 40%, -14.0 LUFS.</p>
+          </div>
+          <div class="rack-head-actions">
+            <button
+              id="btn-preset-zero-noise"
+              class="btn-preset-pill is-applied"
+              type="button"
+              aria-label="Apply Studio Narration (Zero Noise) preset"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                <line x1="12" y1="19" x2="12" y2="22" />
+              </svg>
+              <span>Studio Narration (Zero Noise)</span>
+            </button>
+            <button
+              id="btn-preset-fan"
+              class="btn-preset-pill"
+              type="button"
+              aria-label="Apply Fan and AC Remover preset"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 12c0-3 2.5-5 5.5-5 1.5 0 2.5.8 2.5 2s-1.5 3-4.5 3H12z" />
+                <path d="M12 12c3 0 5 2.5 5 5.5 0 1.5-.8 2.5-2 2.5s-3-1.5-3-4.5V12z" />
+                <path d="M12 12c0 3-2.5 5-5.5 5-1.5 0-2.5-.8-2.5-2s1.5-3 4.5-3H12z" />
+                <path d="M12 12c-3 0-5-2.5-5-5.5C7 5 7.8 4 9 4s3 1.5 3 4.5V12z" />
+              </svg>
+              <span>Fan &amp; AC Remover</span>
+            </button>
+            <button
+              id="btn-preset-audiolab"
+              class="btn-preset-pill"
+              type="button"
+              aria-label="Apply AudioLab Clean Vocal preset"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12h2l2-7 4 14 3-9 2 4 2-2h3" />
+              </svg>
+              <span>AudioLab Clean Vocal</span>
+            </button>
+            <button
+              id="btn-preset-pure"
+              class="btn-preset-pill"
+              type="button"
+              aria-label="Apply Pure Real Vocal (Noise Only) preset"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3Z" />
+              </svg>
+              <span>Pure Real Vocal (Noise Only)</span>
+            </button>
+            <button
+              id="btn-preset-narration"
+              class="btn-preset-pill"
+              type="button"
+              aria-label="Apply Studio Narration (Voice Focus) preset"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                <line x1="12" y1="19" x2="12" y2="22" />
+              </svg>
+              <span>Studio Narration (Voice Focus)</span>
+            </button>
+            <button id="btn-reset-rack" class="link-btn" type="button">Reset</button>
+          </div>
+        </div>
+
+        <div id="effects-rack-list" class="rack-list" aria-label="Audio effect modules"></div>
+
+        <div class="export-area">
+          <div id="loudness-target-badge" class="loudness-target-badge" aria-live="polite" hidden>
+            <span class="loudness-dot" aria-hidden="true"></span>
+            <span id="loudness-target-text">Output Target: -14.0 LUFS / -1.0 dBTP</span>
+          </div>
+          <button id="btn-export-wav" class="btn btn-primary btn-export" type="button" aria-label="Apply effects and export WAV file">
+            <span id="spinner-export" class="spinner" aria-hidden="true" hidden></span>
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span>Apply Effects &amp; Export .wav</span>
+          </button>
+        </div>
+      </section>
+    </div>
+    </main>
+
+    <footer class="app-footer">
+      <p>Created by Ranik Roy Chowdhury</p>
+    </footer>
+  </div>
+
+  <!-- Studio Guide Modal -->
+  <div
+    id="guide-modal"
+    class="modal-overlay"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="guide-modal-title"
+    hidden
+  >
+    <div class="modal-card" role="document">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <span class="modal-title-icon" aria-hidden="true">?</span>
+          <div>
+            <h2 id="guide-modal-title" class="modal-title">VocalClean Complete Guide</h2>
+            <p class="modal-subtitle">Every button, control, effect, and accessibility tip explained simply</p>
+          </div>
+        </div>
+        <button id="btn-close-guide" class="modal-close" type="button" aria-label="Close VocalClean Guide">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Section 1: Top Header Bar -->
+        <section class="guide-section" aria-labelledby="guide-sec-header">
+          <div class="guide-section-head">
+            <span class="guide-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <line x1="3" y1="9" x2="21" y2="9" />
+              </svg>
+            </span>
+            <h3 id="guide-sec-header" class="guide-section-title">1. Top Header Bar</h3>
+          </div>
+          <ul class="guide-list">
+            <li>
+              <strong>Record:</strong> Starts live microphone recording directly into the studio. Turn <strong>Real-time Voice Focus</strong> ON to run live 48kHz RNNoise AI suppression while you speak.
+            </li>
+            <li>
+              <strong>Import:</strong> Upload an existing audio file from your device (supports <code>.mp3</code>, <code>.wav</code>, <code>.m4a</code>, <code>.webm</code>, and <code>.ogg</code>). You can also pick one of the 3 <strong>Try Sample Test Audio</strong> clips to test instantly.
+            </li>
+            <li>
+              <strong>? Guide:</strong> Opens or closes this complete help manual. Press <code>Escape</code> or tap <strong>&times;</strong> / <strong>Got It</strong> anytime to close it.
+            </li>
+          </ul>
+        </section>
+
+        <!-- Section 2: Transport & Playback Bar -->
+        <section class="guide-section" aria-labelledby="guide-sec-transport">
+          <div class="guide-section-head">
+            <span class="guide-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="6 4 20 12 6 20 6 4" />
+              </svg>
+            </span>
+            <h3 id="guide-sec-transport" class="guide-section-title">2. Transport &amp; Playback Bar</h3>
+          </div>
+          <ul class="guide-list">
+            <li>
+              <strong>Play / Pause (Cyan circle):</strong> Starts or pauses audio playback from the playhead position (shortcut: <code>Space</code>).
+            </li>
+            <li>
+              <strong>Stop:</strong> Stops playback and resets the playhead to the start (or the start of your selection).
+            </li>
+            <li>
+              <strong>Record (Red circle):</strong> Quick shortcut to start or stop recording straight into the editor.
+            </li>
+            <li>
+              <strong>Loop:</strong> Repeats the selected audio region (or the full track if nothing is selected) continuously during playback.
+            </li>
+            <li>
+              <strong>Time Display (00:00.000 / Total):</strong> Shows the exact current playhead time and total track duration.
+            </li>
+            <li>
+              <strong>Zoom Out / 1x / Zoom In:</strong> Zooms the waveform view from <code>1x</code> up to <code>8x</code> for precise editing.
+            </li>
+            <li>
+              <strong>Undo / Redo:</strong> Reverts or reapplies your last editing action (trim, delete, silence, or noise reduction). Shortcuts: <code>Ctrl+Z</code> / <code>Ctrl+Y</code>.
+            </li>
+          </ul>
+        </section>
+
+        <!-- Section 3: Waveform & Selection Tools -->
+        <section class="guide-section" aria-labelledby="guide-sec-waveform">
+          <div class="guide-section-head">
+            <span class="guide-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12h2l2-7 4 14 3-9 2 4 2-2h3" />
+              </svg>
+            </span>
+            <h3 id="guide-sec-waveform" class="guide-section-title">3. Waveform &amp; Selection Tools (Accessible for Everyone)</h3>
+          </div>
+          <ul class="guide-list">
+            <li>
+              <strong>Original / Cleaned (A/B Toggle):</strong> Appears once you apply noise reduction or RNNoise AI Clean so you can instantly compare the original clip with your cleaned audio.
+            </li>
+            <li>
+              <strong>Spectral Display Toggle:</strong> Switches between the standard waveform view and a color-coded frequency spectrogram (<code>40Hz</code> to <code>12kHz</code>) to visually spot hiss, static, or hum.
+            </li>
+            <li>
+              <strong>Tap / Drag Waveform:</strong> Tap anywhere to move the playhead, or drag across a section (or drag the selection edges) to highlight it.
+            </li>
+            <li>
+              <strong>Trim to Selection:</strong> Keeps <em>only</em> the highlighted audio and deletes everything outside it.
+            </li>
+            <li>
+              <strong>Delete Selection:</strong> Removes the highlighted section and smoothly joins the remaining audio together.
+            </li>
+            <li>
+              <strong>Silence / Mute:</strong> Mutes the highlighted region to complete silence without changing total track length.
+            </li>
+            <li>
+              <strong>Select All:</strong> Highlights the entire loaded audio from <code>00:00.000</code> to the end with one click (shortcut: <code>Ctrl+A</code> / <code>Cmd+A</code>) — especially helpful for keyboard and screen-reader users.
+            </li>
+            <li>
+              <strong>Clear Selection:</strong> Deselects the current highlighted region and empties the Start/End time boxes.
+            </li>
+            <li>
+              <strong>Selection Start / Selection End (seconds or MM:SS):</strong> Type exact start and end times (like <code>5</code>, <code>00:05</code>, or <code>01:30.500</code>) without needing to drag on the waveform.
+            </li>
+            <li>
+              <strong>Apply Selection:</strong> Highlights the exact time range you entered in the Start and End boxes (or press <code>Enter</code>).
+            </li>
+          </ul>
+        </section>
+
+        <!-- Section 4: Noise Reduction (Process) -->
+        <section class="guide-section" aria-labelledby="guide-sec-nr">
+          <div class="guide-section-head">
+            <span class="guide-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 12h3l2-6 4 12 3-8 2 4 2-2h4" />
+              </svg>
+            </span>
+            <h3 id="guide-sec-nr" class="guide-section-title">4. Noise Reduction (Process)</h3>
+          </div>
+          <ul class="guide-list">
+            <li>
+              <strong>Noise Reduction Toggle (ON/OFF):</strong> Turns background noise subtraction on or off once a noise print has been captured.
+            </li>
+            <li>
+              <strong>Capture Noise Print:</strong> Highlight a quiet section containing only fan hum, AC, or room hiss (by dragging or typing Start/End times), then click this button so VocalClean learns that exact noise profile (capped to 5 seconds so long files stay fast).
+            </li>
+            <li>
+              <strong>Auto-Pick Quietest Spot:</strong> Scans your audio (after an <code>85Hz</code> sub-rumble filter) to automatically find the quietest clean noise profile (at least <code>0.4s</code> contiguous pause, or falls back to the lowest-energy windows when there is no long silence).
+            </li>
+            <li>
+              <strong>Room Tone / Naturalness Slider (0%–35%, default 10%):</strong> Works with the Residual Floor Guard to blend a touch of filtered room ambience back in so silent pockets never drop to unnatural dead digital zero.
+            </li>
+            <li>
+              <strong>AI Noise, Echo &amp; Reverb Remover:</strong> Works in three natural passes — <strong>AI Noise Removal</strong> (RNNoise WASM removes fan, AC, wind &amp; hiss during active speech), <strong>Echo Remover</strong> (reduces slapback room reflections), and <strong>Reverb Remover</strong> (tightens hollow room tails between syllables without cutting off soft word endings). Tap <strong>AI Clean All (Noise + Echo + Reverb)</strong> to run all enabled passes non-blockingly and compare immediately in <strong>Preview (Before vs. After)</strong>.
+            </li>
+            <li>
+              <strong>Noise Reduction % Slider (0%–100%):</strong> Controls how aggressively the captured noise is removed. Lower it slightly if the voice starts sounding robotic or underwater.
+            </li>
+            <li>
+              <strong>Reduce By dB Slider (0–30 dB):</strong> Sets the maximum amount of volume cut applied to matching background noise.
+            </li>
+            <li>
+              <strong>Apply Noise Reduction:</strong> Applies your captured noise print across the clip as an undoable edit.
+            </li>
+            <li>
+              <strong>RNNoise AI Clean:</strong> One-tap AI noise suppression powered by the built-in 48kHz RNNoise neural model — great for removing fan, traffic, typing, and room noise without capturing a manual print.
+            </li>
+          </ul>
+        </section>
+
+        <!-- Section 5: Effects Rack (Live Processing) -->
+        <section class="guide-section" aria-labelledby="guide-sec-rack">
+          <div class="guide-section-head">
+            <span class="guide-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="4" y1="21" x2="4" y2="14" />
+                <line x1="4" y1="10" x2="4" y2="3" />
+                <line x1="12" y1="21" x2="12" y2="12" />
+                <line x1="12" y1="8" x2="12" y2="3" />
+                <line x1="20" y1="21" x2="20" y2="16" />
+                <line x1="20" y1="12" x2="20" y2="3" />
+                <line x1="1" y1="14" x2="7" y2="14" />
+                <line x1="9" y1="8" x2="15" y2="8" />
+                <line x1="17" y1="16" x2="23" y2="16" />
+              </svg>
+            </span>
+            <h3 id="guide-sec-rack" class="guide-section-title">5. Effects Rack (Live Processing)</h3>
+          </div>
+          <ul class="guide-list">
+            <li>
+              <strong>Toggle Switches (ON/OFF):</strong> Turn each individual effect on or off live during playback.
+            </li>
+            <li>
+              <strong>Up / Down Arrows (Reorder):</strong> Change the exact order in which audio effects process your voice.
+            </li>
+            <li>
+              <strong>Fan &amp; AC Remover Preset:</strong> Built specifically for steady ceiling fan, AC, and motor noise — applies an <code>85Hz</code> (<code>12 dB/oct</code>) sub-rumble high-pass, auto-picks the quietest noise profile (at least <code>0.4s</code> clean segment or lowest-energy windows fallback), runs multi-band spectral reduction tuned for fan hum (<code>60–300Hz</code>) and air hiss (<code>2–8kHz</code>) with smooth <code>15ms/120ms</code> gain control and <code>10%</code> Room Tone blend, balances <strong>AI Noise Removal</strong> + <strong>Echo Remover</strong> to keep voice warmth (<code>200–500Hz</code>) and clarity (<code>2.5–5kHz</code>), and targets <code>-14 LUFS</code> / <code>-1.0 dBTP</code> loudness normalization.
+            </li>
+            <li>
+              <strong>Background Voice Removal (Solo Voice Focus):</strong> Dedicated main-speaker isolation slider (<code>0%–100%</code>, default <code>65%</code> in <strong>AudioLab Clean Vocal</strong>). Suppresses overlapping background voices and chatter in the <code>300Hz–3.5kHz</code> band when more than <code>10 dB</code> below the main speaker's vocal envelope, while preserving core warmth (<code>180–250Hz</code>) and crisp consonants (<code>3–6kHz</code>).
+            </li>
+            <li>
+              <strong>Vocal Detail / Clarity Enhancer:</strong> Dedicated Adobe Audition-style main-vocal polish (<code>0%–100%</code>, default <code>75%</code> in <strong>AudioLab Clean Vocal</strong>). Protects vocal harmonics (<code>120Hz–4.5kHz</code>) and consonant transients (<code>~12ms</code>) during noise reduction, then adds <code>80Hz</code> sub-rumble low-cut, <code>+1.5dB @ 200Hz</code> warmth, <code>-1.5dB @ 360Hz</code> mud cleanup, <code>+2.0dB @ 3.1kHz</code> presence, <code>+1.2dB</code> air above <code>8kHz</code>, and a gentle <code>2.5:1</code> vocal compressor (<code>10ms/120ms</code>, auto makeup gain).
+            </li>
+            <li>
+              <strong>Studio Narration (Zero Noise) Preset (Default):</strong> Real <strong>AI Neural Speech Enhancement</strong> + broadcast <strong>Studio Vocal Enhancer</strong> wired directly to Simple Mode's one-tap button — (1) <code>80Hz</code> <code>12 dB/oct</code> high-pass, (2) <strong>RNNoise WASM Neural Pass</strong> (<code>48kHz</code>, <code>480</code>-sample frames in Web Worker), (3) <strong>De-Echo</strong> &amp; <strong>Reverb Remover</strong> (<code>40%</code>), (4) gentle soft noise gate (<code>-48 dB</code>, <code>3:1</code>, <code>8/35/90ms</code>), (5) <strong>Studio Vocal Enhance</strong> (<code>80%</code>: dynamic <code>250–400Hz</code> de-mud, <code>140–200Hz</code> warmth, <code>2.8–4kHz</code> presence &amp; exciter, <code>9kHz</code> air, fast <code>4.5–8kHz</code> de-esser, opto <code>2.5:1</code> + peak <code>4:1</code> dual-stage compressor), and (6) <code>-14 LUFS / -1.0 dBTP</code> brickwall limiter.
+            </li>
+            <li>
+              <strong>AudioLab Clean Vocal Preset:</strong> Two-pass studio cleanup matching AudioLab — Pass 1 applies continuous active-speech spectral subtraction (<code>alpha = 2.4</code>, low floor <code>beta = 0.015</code>, <code>80Hz</code> <code>12 dB/oct</code> high-pass, harmonic/formant + transient consonant protection, <code>2–8kHz</code> anti-buzz smoothing); Pass 2 adds voice-band focus (dynamic <code>4–8kHz</code> attenuation below peak speech + extra <code>7.5 dB</code> damping below <code>-30 dB</code>), <strong>Background Voice Removal</strong> (<code>65%</code>), softened adaptive noise gate / downward expander (auto threshold <code>-42</code> to <code>-36 dB</code>, <code>4:1</code> ratio, <code>6ms</code> attack / <code>25ms</code> hold / <code>65ms</code> release + <code>8ms</code> cosine fade-out), <strong>Vocal Detail / Clarity</strong> (<code>75%</code>), and <code>-14 LUFS</code> / <code>-1.0 dBTP</code> loudness normalization.
+            </li>
+            <li>
+              <strong>Pure Real Vocal (Noise Only) Preset:</strong> Natural voice untouched — no bass boost, no muffling, gentle noise reduction only. Sets transparent 55% / 9dB Noise Reduction ON (with upper vocal harmonics protected above 1kHz), while EQ, DeEsser, Compressor, High-Pass, and Noise Gate are all turned OFF.
+            </li>
+            <li>
+              <strong>Studio Narration (Voice Focus) Preset:</strong> Use this when you want louder, EQ-boosted, broadcast-compressed storytelling polish (80Hz Low-Cut, -44dB smooth-tail Noise Gate with ~5ms attack / ~220ms release, 82% / 18dB Noise Reduction, EQ +1.5dB low / +3.5dB vocal / +1.5dB air, DeEsser 9.5kHz, 3.5:1 Compressor at -18dB with 1.2x makeup gain, and a -1.0dB soft Output Limiter). <em>Tip:</em> Capture a 1–3 second quiet noise print first for pure silence between sentences.
+            </li>
+            <li>
+              <strong>Noise Gate (-60dB to -15dB):</strong> Smoothly mutes pauses between sentences without cutting off word endings.
+            </li>
+            <li>
+              <strong>Reset:</strong> Restores all effects and order back to their default studio settings.
+            </li>
+            <li>
+              <strong>High-Pass / Low-Cut (20Hz–300Hz):</strong> Removes deep rumble, wind, mic bumps, and fan hum (80Hz–120Hz works well for most voices).
+            </li>
+            <li>
+              <strong>Parametric EQ (3-Band):</strong> Shapes voice tone — <strong>Low (180Hz)</strong> for warmth or boominess, <strong>Vocal (2.5kHz)</strong> for speech clarity, and <strong>Air (8kHz)</strong> for crispness and sparkle.
+            </li>
+            <li>
+              <strong>DeEsser / Hiss Cut (4kHz–16kHz):</strong> Low-pass filter that softens sharp "S" sounds (sibilance) and high-frequency static or hiss.
+            </li>
+            <li>
+              <strong>Dynamics / Compressor:</strong> Smoothly balances loud and quiet parts of speech so your voice stays even and easy to hear. Includes <strong>Threshold</strong> (when compression starts), <strong>Ratio</strong> (how strong it compresses), and <strong>Makeup Gain</strong> (final output volume boost or cut, <code>0.50x</code> to <code>2.00x</code>).
+            </li>
+            <li>
+              <strong>Apply Effects &amp; Export .wav:</strong> Processes your clip through Noise Reduction (if enabled and not yet applied) and every enabled Effect in order, then downloads a clean 16-bit PCM <code>.wav</code> file.
+            </li>
+          </ul>
+        </section>
+
+        <!-- Section 6: Accessibility & Screen-Reader Tips -->
+        <section class="guide-section" aria-labelledby="guide-sec-a11y">
+          <div class="guide-section-head">
+            <span class="guide-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <circle cx="12" cy="8" r="1.5" />
+                <path d="M8 12h8" />
+                <path d="M12 12v4l-2 3" />
+                <path d="M12 16l2 3" />
+              </svg>
+            </span>
+            <h3 id="guide-sec-a11y" class="guide-section-title">6. Accessibility &amp; Screen-Reader Tips</h3>
+          </div>
+          <ul class="guide-list">
+            <li>
+              <strong>Full screen-reader support:</strong> Every button, tab, slider, and input is labeled and works smoothly with <strong>Android TalkBack</strong>, <strong>iOS VoiceOver</strong>, <strong>NVDA</strong>, and <strong>JAWS</strong>.
+            </li>
+            <li>
+              <strong>Simple Mode (One-Tap Clean):</strong> Use the 3 large buttons at the very top — <strong>1. Upload Audio File</strong>, <strong>2. Clean My Audio Automatically</strong> (runs Auto-Pick Quietest Spot, Fan &amp; AC Remover, AI Clean All, and <code>-14 LUFS</code> normalization automatically), and <strong>3. Play Original / Reduced &amp; Download Clean WAV</strong>.
+            </li>
+            <li>
+              <strong>Keyboard shortcuts:</strong> <code>Space</code> Play/Pause Preview, <code>A</code> switch Original/Reduced, <code>C</code> run automatic clean, <code>D</code> download clean WAV, <code>G</code> or <code>?</code> open this Guide, and <code>Escape</code> close it. Use <code>Tab</code> / <code>Shift+Tab</code> to move through controls and arrow keys to adjust sliders.
+            </li>
+            <li>
+              <strong>Editing without touching the waveform:</strong> Use <strong>Select All</strong> (<code>Ctrl+A</code> / <code>Cmd+A</code>) to highlight the full track, or type exact times in <strong>Selection Start</strong> and <strong>Selection End</strong> and press <strong>Apply Selection</strong> — then run Trim, Delete, Silence, or Capture Noise Print.
+            </li>
+            <li>
+              <strong>Spoken feedback &amp; units:</strong> Live status announcements read out recording, loading, cleaning, exporting, A/B switching, and selection updates automatically, and sliders announce real units (Hertz, kilohertz, decibels, percent, and ratio).
+            </li>
+            <li>
+              <strong>Microphone tip:</strong> If recording does not start on your phone or browser, allow microphone permission in your browser's address bar (HTTPS is required).
+            </li>
+          </ul>
+        </section>
+      </div>
+
+      <div class="modal-footer">
+        <button id="btn-guide-done" class="btn btn-primary modal-done-btn" type="button">
+          Got It
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
