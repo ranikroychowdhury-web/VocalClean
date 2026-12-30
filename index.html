@@ -101,7 +101,7 @@
         <div>
           <h2 id="simple-mode-title" class="simple-mode-title">Simple Mode (One-Tap Clean)</h2>
           <p id="simple-mode-status" class="simple-mode-sub" aria-live="polite">
-            Pre-selected default: <strong>Studio Narration (Zero Noise)</strong> &bull; 75Hz HPF &bull; RNNoise AI &bull; 10ms Lookahead Gate &bull; HD Detail &bull; -14 LUFS.
+            Pre-selected default: <strong>Studio Narration (Zero Noise)</strong> &bull; EQ &amp; NR bypassed &bull; Gentle 2:1 Opto Leveler &bull; -14 LUFS / -1.0 dBTP.
           </p>
         </div>
         <span class="simple-shortcut-hint" aria-label="Keyboard shortcuts">
@@ -134,7 +134,7 @@
           <span class="simple-step-num" aria-hidden="true">2</span>
           <span class="simple-step-copy">
             <span class="simple-step-label">Clean My Audio Automatically</span>
-            <span class="simple-step-desc">RNNoise AI • 10ms Lookahead Gate • HD Detail • -14 LUFS</span>
+            <span class="simple-step-desc">Pure Vocal Focus • 2:1 Opto Leveler • -14 LUFS (EQ/NR Off)</span>
           </span>
         </button>
 
@@ -806,10 +806,10 @@
                 <span id="val-ai-noise" class="slider-val" aria-hidden="true">88%</span>
                 <button
                   id="ai-noise-toggle"
-                  class="switch-btn is-on"
+                  class="switch-btn"
                   type="button"
                   role="switch"
-                  aria-checked="true"
+                  aria-checked="false"
                   aria-label="Enable AI Noise Removal"
                 >
                   <span class="switch-thumb" aria-hidden="true"></span>
@@ -839,10 +839,10 @@
                 <span id="val-ai-bgvoice" class="slider-val" aria-hidden="true">65%</span>
                 <button
                   id="ai-bgvoice-toggle"
-                  class="switch-btn is-on"
+                  class="switch-btn"
                   type="button"
                   role="switch"
-                  aria-checked="true"
+                  aria-checked="false"
                   aria-label="Enable Background Voice Removal (Solo Voice Focus)"
                 >
                   <span class="switch-thumb" aria-hidden="true"></span>
@@ -872,10 +872,10 @@
                 <span id="val-ai-enhance" class="slider-val" aria-hidden="true">80%</span>
                 <button
                   id="ai-enhance-toggle"
-                  class="switch-btn is-on"
+                  class="switch-btn"
                   type="button"
                   role="switch"
-                  aria-checked="true"
+                  aria-checked="false"
                   aria-label="Enable Studio Vocal Enhance"
                 >
                   <span class="switch-thumb" aria-hidden="true"></span>
@@ -905,10 +905,10 @@
                 <span id="val-ai-detail" class="slider-val" aria-hidden="true">75%</span>
                 <button
                   id="ai-detail-toggle"
-                  class="switch-btn is-on"
+                  class="switch-btn"
                   type="button"
                   role="switch"
-                  aria-checked="true"
+                  aria-checked="false"
                   aria-label="Enable Vocal Detail and Clarity enhancer"
                 >
                   <span class="switch-thumb" aria-hidden="true"></span>
@@ -938,10 +938,10 @@
                 <span id="val-ai-echo" class="slider-val" aria-hidden="true">45%</span>
                 <button
                   id="ai-echo-toggle"
-                  class="switch-btn is-on"
+                  class="switch-btn"
                   type="button"
                   role="switch"
-                  aria-checked="true"
+                  aria-checked="false"
                   aria-label="Enable Echo Remover"
                 >
                   <span class="switch-thumb" aria-hidden="true"></span>
@@ -971,10 +971,10 @@
                 <span id="val-ai-reverb" class="slider-val" aria-hidden="true">45%</span>
                 <button
                   id="ai-reverb-toggle"
-                  class="switch-btn is-on"
+                  class="switch-btn"
                   type="button"
                   role="switch"
-                  aria-checked="true"
+                  aria-checked="false"
                   aria-label="Enable Reverb Remover"
                 >
                   <span class="switch-thumb" aria-hidden="true"></span>
@@ -1040,7 +1040,7 @@
         <div class="card-head">
           <div>
             <h2 id="rack-title" class="card-title">Effects Rack</h2>
-            <p id="rack-status-sub" class="card-sub">Default Studio Narration (Zero Noise) active — 75Hz HPF, RNNoise AI, 10ms lookahead -52dB gate, HD vocal detail, -14.0 LUFS.</p>
+            <p id="rack-status-sub" class="card-sub">Pure Vocal Focus default — EQ &amp; NR bypassed; Gentle 2:1 Opto Leveler + -14.0 LUFS / -1.0 dBTP limiter active.</p>
           </div>
           <div class="rack-head-actions">
             <button
@@ -1338,7 +1338,7 @@
               <strong>Vocal Detail / Clarity Enhancer:</strong> Dedicated Adobe Audition-style main-vocal polish (<code>0%–100%</code>, default <code>75%</code> in <strong>AudioLab Clean Vocal</strong>). Protects vocal harmonics (<code>120Hz–4.5kHz</code>) and consonant transients (<code>~12ms</code>) during noise reduction, then adds <code>80Hz</code> sub-rumble low-cut, <code>+1.5dB @ 200Hz</code> warmth, <code>-1.5dB @ 360Hz</code> mud cleanup, <code>+2.0dB @ 3.1kHz</code> presence, <code>+1.2dB</code> air above <code>8kHz</code>, and a gentle <code>2.5:1</code> vocal compressor (<code>10ms/120ms</code>, auto makeup gain).
             </li>
             <li>
-              <strong>Studio Narration (Zero Noise) Preset (Default):</strong> Zero-cut, HD vocal detail chain wired directly to Simple Mode's one-tap button — (1) <code>75Hz</code> <code>12 dB/oct</code> high-pass, (2) <strong>RNNoise AI Neural Denoiser</strong> (<code>48kHz</code> WASM, <code>480</code>-sample frames), (3) <strong>De-Echo</strong> &amp; <strong>De-Reverb</strong> (<code>45%</code>), (4) <strong>10ms Lookahead Soft Gate</strong> (<code>-52 dB</code>, <code>2.5:1</code>, <code>3/120/180ms</code> + cosine fade-out so words are never cut), (5) <strong>HD Vocal Detail EQ</strong> (<code>300Hz -2dB</code> de-mud, <code>175Hz +1.8dB</code> warmth, <code>3.2kHz +2.5dB</code> presence, <code>~10%</code> <code>2.5–8kHz</code> harmonic exciter, <code>10kHz +1.6dB</code> air shelf), (6) smart <code>5–8kHz</code> de-esser (up to <code>4.5dB</code> on harsh <code>'s'/'sh'</code> peaks), (7) gentle opto leveler (<code>2:1</code>, <code>20/180ms</code>), and (8) <code>-14 LUFS / -1.0 dBTP</code> true-peak limiter.
+              <strong>Studio Narration (Zero Noise) Preset (Default — Pure Vocal Focus):</strong> Leaves your voice tone 100% natural and unaltered on first load. <strong>RNNoise AI</strong>, spectral noise reduction, <strong>Parametric EQ (3-Band)</strong>, <strong>De-Mud</strong>, <strong>Warmth</strong>, <strong>Presence</strong>, <strong>Air Shelf</strong>, <strong>Harmonic Exciter</strong>, <strong>Fan Hum Notch</strong>, and <strong>De-Esser</strong> are all bypassed by default, leaving only the <strong>Gentle Opto Leveler</strong> (<code>2:1</code>, <code>20ms/180ms</code>) and <code>-14 LUFS / -1.0 dBTP</code> true-peak limiter active. Toggle any module in the Effects Rack or AI panel back ON manually anytime.
             </li>
             <li>
               <strong>AudioLab Clean Vocal Preset:</strong> Two-pass studio cleanup matching AudioLab — Pass 1 applies continuous active-speech spectral subtraction (<code>alpha = 2.4</code>, low floor <code>beta = 0.015</code>, <code>80Hz</code> <code>12 dB/oct</code> high-pass, harmonic/formant + transient consonant protection, <code>2–8kHz</code> anti-buzz smoothing); Pass 2 adds voice-band focus (dynamic <code>4–8kHz</code> attenuation below peak speech + extra <code>7.5 dB</code> damping below <code>-30 dB</code>), <strong>Background Voice Removal</strong> (<code>65%</code>), softened adaptive noise gate / downward expander (auto threshold <code>-42</code> to <code>-36 dB</code>, <code>4:1</code> ratio, <code>6ms</code> attack / <code>25ms</code> hold / <code>65ms</code> release + <code>8ms</code> cosine fade-out), <strong>Vocal Detail / Clarity</strong> (<code>75%</code>), and <code>-14 LUFS</code> / <code>-1.0 dBTP</code> loudness normalization.

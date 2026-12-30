@@ -1244,6 +1244,84 @@ export function applyStudioDeEsser(
 }
 
 /**
+ * Pure Vocal Focus Gentle Opto Leveler (NO EQ, NO De-Mud, NO Warmth, NO Presence,
+ * NO Air Shelf, NO Harmonic Exciter, NO De-Esser, NO Noise Reduction):
+ * Keeps the main voice naturally centered, even, and uncolored before -14 LUFS / -1.0 dBTP limiting.
+ */
+export async function applyPureOptoLevelerOffline(
+  audioBuffer,
+  {
+    thresholdDb = -22,
+    ratio = 2.0,
+    kneeDb = 24,
+    attackSec = 0.02,
+    releaseSec = 0.18,
+  } = {}
+) {
+  const OfflineCtx =
+    window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!OfflineCtx) return audioBuffer;
+
+  const sr = audioBuffer.sampleRate;
+  const numChannels = audioBuffer.numberOfChannels;
+  const numSamples = audioBuffer.length;
+  const ctx = new OfflineCtx(numChannels, numSamples, sr);
+
+  const src = ctx.createBufferSource();
+  src.buffer = audioBuffer;
+
+  const opto = ctx.createDynamicsCompressor();
+  opto.threshold.value = thresholdDb;
+  opto.ratio.value = ratio;
+  opto.knee.value = kneeDb;
+  opto.attack.value = attackSec;
+  opto.release.value = releaseSec;
+
+  src.connect(opto);
+  opto.connect(ctx.destination);
+  src.start(0);
+  const rendered = await ctx.startRendering();
+
+  // Gentle auto makeup gain [0, +6 dB] so voice stays centered and even
+  const activeRms = (buf) => {
+    const ch0 = buf.getChannelData(0);
+    const block = Math.max(64, Math.floor(buf.sampleRate * 0.025));
+    const total = Math.floor(ch0.length / block);
+    if (total === 0) return 0;
+    const vals = [];
+    const stride = Math.max(1, Math.floor(block / 32));
+    for (let b = 0; b < total; b++) {
+      const start = b * block;
+      let sum = 0;
+      let cnt = 0;
+      for (let i = start; i < start + block && i < ch0.length; i += stride) {
+        sum += ch0[i] * ch0[i];
+        cnt++;
+      }
+      const r = Math.sqrt(sum / Math.max(1, cnt));
+      if (r > 1e-4) vals.push(r);
+    }
+    if (vals.length === 0) return 0;
+    vals.sort((a, b) => a - b);
+    return vals[Math.floor(vals.length * 0.7)];
+  };
+
+  const inR = activeRms(audioBuffer);
+  const outR = activeRms(rendered);
+  if (inR > 1e-5 && outR > 1e-5) {
+    const makeupDb = Math.max(0, Math.min(6, linearToDb(inR / outR)));
+    if (makeupDb > 0.15) {
+      const g = Math.pow(10, makeupDb / 20);
+      for (let c = 0; c < rendered.numberOfChannels; c++) {
+        const d = rendered.getChannelData(c);
+        for (let i = 0; i < d.length; i++) d[i] *= g;
+      }
+    }
+  }
+  return rendered;
+}
+
+/**
  * Maximum Vocal Detail & Broadcast Clarity Mastering Chain (after RNNoise + 10ms lookahead gate, before Limiter):
  * Scaled around default 80% inside "Studio Narration (Zero Noise)" (1.0x nominal at 80%):
  * - De-Mud Cut: -2.0 dB wide bell @ 300 Hz (Q = 1.0, clears boxy room tone)
@@ -2794,32 +2872,33 @@ export async function findQuietestWindowAsync(
  * - Loudness normalized to -14.0 LUFS / -1.0 dBTP true-peak limiter
  */
 export const STUDIO_ZERO_NOISE_NR = Object.freeze({
-  enabled: true,
-  engine: "rnnoise-wasm",
-  preHighpassHz: 75, // 75 Hz 12 dB/oct sub-rumble filter (preserves full chest warmth)
+  enabled: false, // Noise reduction OFF/bypassed by default in pure vocal focus preset
+  engine: "pure-vocal-focus",
+  aiNoiseEnabled: false, // RNNoise AI OFF/bypassed by default (user can re-enable manually)
+  preHighpassHz: 0, // Bypassed by default
   preHighpassSlopeDb: 12,
-  reductionPercent: 95,
-  reduceByDb: 30,
+  reductionPercent: 0,
+  reduceByDb: 0,
   roomTonePercent: 0,
   residualFloorDb: -52,
-  alphaOverride: 2.6, // fallback two-pass spectral subtraction only if WASM fails
-  spectralFloorBeta: 0.008,
-  continuousActiveAlpha: true,
-  vocalProtectEnabled: true,
+  alphaOverride: null,
+  spectralFloorBeta: null,
+  continuousActiveAlpha: false,
+  vocalProtectEnabled: false,
   transientRelaxMs: 12,
   hfTemporalSmooth: 0.70,
   attackMs: 15,
   releaseMs: 120,
-  fanMode: true,
-  bgVoiceEnabled: true,
-  bgVoiceStrength: 85,
+  fanMode: false,
+  bgVoiceEnabled: false,
+  bgVoiceStrength: 0,
   bgVoiceThresholdDb: -8.0,
   bgVoiceEndHz: 3800,
-  echoEnabled: true,
-  echoStrength: 45,
-  reverbEnabled: true,
-  reverbStrength: 45,
-  // Zero-cut lookahead soft noise gate (-52 dB, 2.5:1, 10ms lookahead, 3/120/180ms + cosine fade-out)
+  echoEnabled: false,
+  echoStrength: 0,
+  reverbEnabled: false,
+  reverbStrength: 0,
+  // Gate bypassed by default
   gateLookaheadMs: 10,
   gateThresholdDb: -52,
   gateRatio: 2.5,
@@ -2828,26 +2907,20 @@ export const STUDIO_ZERO_NOISE_NR = Object.freeze({
   gateHoldMs: 120,
   gateReleaseMs: 180,
   gateFadeOutMs: 10,
-  // Fallback-only aggressive gate constants
-  fallbackGateMarginDb: 6.0,
-  fallbackGateMinThreshDb: -36,
-  fallbackGateMaxThreshDb: -32,
-  fallbackGateRatio: 8.0,
-  fallbackGateFloorDb: -70,
-  fallbackGateAttackMs: 5,
-  fallbackGateHoldMs: 18,
-  fallbackGateReleaseMs: 45,
-  // Smart De-Esser (5–8 kHz, up to 4.5 dB strictly on harsh 's'/'sh' peaks)
+  // EQ, De-Mud, Warmth, Presence, Air Shelf, Harmonic Exciter & De-Esser ALL OFF/bypassed by default
+  studioEnhanceEnabled: false,
+  studioEnhanceStrength: 0,
+  vocalDetailEnabled: false,
+  vocalDetailStrength: 0,
   deEsserCenterHz: 6325,
-  deEsserCutDb: 4.5,
-  // HD Vocal Detail & smooth un-crushed opto dynamics + -14.0 LUFS / -1.0 dBTP limiter
-  studioEnhanceEnabled: true,
-  studioEnhanceStrength: 80,
-  eqWarmthDb: 1.8,
-  eqDeMudDb: -2.0,
-  eqPresenceDb: 2.5,
-  eqAirDb: 1.6,
-  exciterBlendPct: 10,
+  deEsserCutDb: 0,
+  eqWarmthDb: 0,
+  eqDeMudDb: 0,
+  eqPresenceDb: 0,
+  eqAirDb: 0,
+  exciterBlendPct: 0,
+  // Pure Vocal Focus Chain: ONLY Gentle Opto Leveler (2:1, 20ms/180ms) + -14 LUFS / -1.0 dBTP limiter
+  optoLevelerEnabled: true,
   compRatio: 2.0,
   compAttackMs: 20,
   compReleaseMs: 180,
@@ -2860,59 +2933,59 @@ export function createStudioZeroNoiseRack() {
     {
       id: "highpass",
       name: "High-Pass / Low-Cut",
-      desc: "75 Hz 12 dB/oct sub-rumble filter (full chest warmth)",
-      enabled: true,
+      desc: "Bypassed by default (turn ON to cut sub-rumble)",
+      enabled: false,
       expanded: false,
       params: { frequency: 75, slope24: false },
     },
     {
       id: "humnotch",
       name: "Fan Hum Notch (50/100/120 Hz)",
-      desc: "Optional narrow cuts (bypassed in RNNoise AI mode)",
+      desc: "Bypassed by default (optional narrow cuts)",
       enabled: false,
       expanded: false,
       params: { q: 10 },
     },
     {
       id: "noisegate",
-      name: "Lookahead Soft Gate (2.5:1)",
-      desc: "-52 dB • 10ms lookahead • 3ms atk / 120ms hold / 180ms rel",
-      enabled: true,
+      name: "Soft Noise Gate (2.5:1)",
+      desc: "Bypassed by default (turn ON for pause gating)",
+      enabled: false,
       expanded: false,
       params: { threshold: -52 },
     },
     {
       id: "eq",
       name: "Parametric EQ (3-Band)",
-      desc: "Warmth 175Hz (+1.8dB) • De-Mud 300Hz (-2dB) • Presence 3.2kHz (+2.5dB) • Air 10kHz (+1.6dB)",
-      enabled: true,
+      desc: "Bypassed by default (100% natural, unaltered voice tone)",
+      enabled: false,
       expanded: false,
       params: {
         lowFreq: 175,
-        lowGain: 1.8,
+        lowGain: 0,
         midFreq: 3200,
         midQ: 0.7,
-        midGain: 2.5,
-        highGain: 1.6,
+        midGain: 0,
+        highGain: 0,
       },
     },
     {
       id: "deesser",
       name: "DeEsser / Hiss Cut",
-      desc: "Smart 5–8 kHz de-esser (up to 4.5 dB on 's'/'sh' peaks)",
-      enabled: true,
+      desc: "Bypassed by default (optional 5–8 kHz sibilance cut)",
+      enabled: false,
       expanded: false,
       params: { frequency: 6325 },
     },
     {
       id: "compressor",
       name: "Dynamics / Compressor",
-      desc: "Gentle Opto Leveler: 2:1 (20ms atk / 180ms rel)",
+      desc: "Gentle Opto Leveler: 2:1 (20ms atk / 180ms rel) — pure vocal focus",
       enabled: true,
       expanded: false,
       params: {
         threshold: -22,
-        ratio: 2.5,
+        ratio: 2.0,
         makeupGain: 1.0,
       },
     },
