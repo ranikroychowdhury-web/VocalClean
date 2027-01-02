@@ -96,6 +96,8 @@ self.onmessage = async (event) => {
 
     let vadSum = 0;
     let lastPct = -1;
+    let smoothVad = 0.5;
+    let frameGain = 1.0;
 
     for (let f = 0; f < frameCount; f++) {
       const offset = f * FRAME_SIZE;
@@ -119,6 +121,25 @@ self.onmessage = async (event) => {
         const denoised = mod.HEAPF32.subarray(outHeapIdx, outHeapIdx + validLen);
         for (let i = 0; i < validLen; i++) {
           dst[offset + i] = denoised[i] / PCM_SCALE;
+        }
+      }
+
+      // Adaptive frame smoothing: keep speech frames (vad >= 0.30) at exact unity 1.0,
+      // and smoothly settle residual hum/chatter on low-VAD frames (up to -1.5 dB, zero pumping).
+      const vadCoeff = maxFrameVad > smoothVad ? 0.65 : 0.25;
+      smoothVad = smoothVad * (1 - vadCoeff) + maxFrameVad * vadCoeff;
+      const targetGain = smoothVad >= 0.30 ? 1.0 : 0.84 + 0.16 * (smoothVad / 0.30);
+      const prevGain = frameGain;
+      frameGain = frameGain * 0.60 + targetGain * 0.40;
+
+      if (prevGain < 0.999 || frameGain < 0.999) {
+        const invLen = validLen > 1 ? 1 / (validLen - 1) : 0;
+        for (let c = 0; c < numChannels; c++) {
+          const dst = outputs[c];
+          for (let i = 0; i < validLen; i++) {
+            const g = prevGain + (frameGain - prevGain) * (i * invLen);
+            dst[offset + i] *= g;
+          }
         }
       }
 
