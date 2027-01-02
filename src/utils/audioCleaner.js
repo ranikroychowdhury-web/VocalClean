@@ -1659,9 +1659,68 @@ export async function applyPostAiStudioPolishOffline(audioBuffer) {
  * - Resamples cleanly back to the original sample rate if needed
  * - Falls back to chunked main-thread RNNoise WASM if module Workers are unavailable
  */
+/**
+ * Consonant-Protection Safety Envelope & Wet/Dry Blend for RNNoise AI:
+ * Prevents aggressive neural ducking on soft unvoiced Bengali/English consonants
+ * (f, s, ch, k, kh) and word transitions:
+ * - 12 ms smoothed suppression-gain envelope (fast 2 ms rise, smooth 10–15 ms decay)
+ * - Gentle -22 dB suppression floor (never hard -inf muting)
+ * - 88% wet / 12% dry safety blend so natural vocal transients stay fully intact
+ */
+export function applyRnnoiseConsonantProtection(
+  dryChannels,
+  wetChannels,
+  sampleRate,
+  { wetMix = 0.88, floorDb = -22, smoothMs = 12 } = {}
+) {
+  const numChannels = Math.min(dryChannels.length, wetChannels.length);
+  if (numChannels === 0) return { wetMix: 0.88, floorDb: -22, smoothMs: 12 };
+  const safeWet = Math.max(0.5, Math.min(1.0, Number(wetMix) || 0.88));
+  const safeDry = 1.0 - safeWet;
+  const minGainFloor = Math.pow(10, Math.min(-6, Math.max(-40, Number(floorDb) || -22)) / 20);
+  const sr = Math.max(8000, Number(sampleRate) || 48000);
+  const envAtk = Math.exp(-1 / Math.max(1, sr * 0.0015));
+  const fastRel = Math.exp(-1 / Math.max(1, sr * 0.002));
+  const gainAtk = Math.exp(-1 / Math.max(1, sr * 0.002));
+  const gainRel = Math.exp(-1 / Math.max(1, sr * (Math.max(5, Math.min(30, Number(smoothMs) || 12)) / 1000)));
+
+  for (let c = 0; c < numChannels; c++) {
+    const dryBuf = dryChannels[c];
+    const wetBuf = wetChannels[c];
+    const len = Math.min(dryBuf.length, wetBuf.length);
+    let dSq = 0;
+    let wSq = 0;
+    let sg = 1.0;
+    for (let i = 0; i < len; i++) {
+      const dry = dryBuf[i];
+      const wet = wetBuf[i];
+      const ds = dry * dry;
+      const ws = wet * wet;
+      dSq = (ds > dSq ? envAtk : fastRel) * dSq + (1 - (ds > dSq ? envAtk : fastRel)) * ds;
+      wSq = (ws > wSq ? envAtk : fastRel) * wSq + (1 - (ws > wSq ? envAtk : fastRel)) * ws;
+      const dryRms = Math.sqrt(dSq);
+      const wetRms = Math.sqrt(wSq);
+      const instGain = dryRms > 1e-5 ? Math.min(1.0, wetRms / dryRms) : 1.0;
+      const targetGain = Math.max(minGainFloor, instGain);
+      const gc = targetGain > sg ? gainAtk : gainRel;
+      sg = gc * sg + (1 - gc) * targetGain;
+      const lift = Math.min(1.0, Math.max(0.0, sg - instGain));
+      const lifted = wet + dry * lift;
+      wetBuf[i] = lifted * safeWet + dry * safeDry;
+    }
+  }
+  return { wetMix: safeWet, floorDb: Number(floorDb) || -22, smoothMs: Number(smoothMs) || 12 };
+}
+
 export async function runRnnoiseNeuralPassAsync(
   audioBuffer,
-  { onProgress = null, signal = null } = {}
+  {
+    onProgress = null,
+    signal = null,
+    wetMix = 0.88,
+    floorDb = -22,
+    smoothMs = 12,
+  } = {}
 ) {
   const OfflineCtx =
     window.OfflineAudioContext || window.webkitOfflineAudioContext;
@@ -1779,6 +1838,9 @@ export async function runRnnoiseNeuralPassAsync(
             type: "rnnoise",
             channels: copiedChannels,
             wasmBinary,
+            wetMix,
+            floorDb,
+            smoothMs,
           },
           transfers
         );
@@ -1805,12 +1867,19 @@ export async function runRnnoiseNeuralPassAsync(
     }
   }
 
-  // Fallback inside RNNoise tier: chunked main-thread RNNoise WASM (pure neural, zero VAD chop)
+  // Fallback inside RNNoise tier: chunked main-thread RNNoise WASM + identical consonant protection
   if (!denoised48k) {
     denoised48k = await denoiseAudioBufferWithRnnoiseAsync(workBuf, "light", {
       batchFrames: 256,
       signal,
       onProgress,
+    });
+    const dryCh = Array.from({ length: numChannels }, (_, c) => workBuf.getChannelData(c));
+    const wetCh = Array.from({ length: numChannels }, (_, c) => denoised48k.getChannelData(c));
+    applyRnnoiseConsonantProtection(dryCh, wetCh, RNNOISE_SAMPLE_RATE, {
+      wetMix,
+      floorDb,
+      smoothMs,
     });
   }
 
@@ -2960,7 +3029,12 @@ export const STUDIO_ZERO_NOISE_NR = Object.freeze({
   echoStrength: 0,
   reverbEnabled: false,
   reverbStrength: 0,
-  // Natural Noise Floor Cleanup: gentle soft gate (-48 dB, 3:1, 8ms atk / 50ms hold / 110ms rel)
+  // Consonant-safe RNNoise tuning: 88% processed / 12% dry, -22 dB floor, 12 ms smoothing envelope
+  rnnoiseWetMix: 0.88,
+  rnnoiseFloorDb: -22,
+  rnnoiseSmoothMs: 12,
+  // Soft Noise Gate DISABLED / BYPASSED by default (never clip soft consonants like f/s/ch/k)
+  gateEnabled: false,
   gateLookaheadMs: 8,
   gateThresholdDb: -48,
   gateRatio: 3.0,
@@ -3018,9 +3092,9 @@ export function createStudioZeroNoiseRack() {
     },
     {
       id: "noisegate",
-      name: "Gentle Soft Noise Gate (3:1)",
-      desc: "-48 dB • 8ms atk / 50ms hold / 110ms rel (clean pauses)",
-      enabled: true,
+      name: "Soft Noise Gate (OFF)",
+      desc: "OFF by default (prevents clipping soft consonants like f/s/ch/k)",
+      enabled: false,
       expanded: false,
       params: { threshold: -48 },
     },

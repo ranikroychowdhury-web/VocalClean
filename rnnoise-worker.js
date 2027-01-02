@@ -60,7 +60,13 @@ self.onmessage = async (event) => {
   const states = [];
 
   try {
-    const { channels, wasmBinary = null } = data;
+    const {
+      channels,
+      wasmBinary = null,
+      wetMix = 0.88,
+      floorDb = -22,
+      smoothMs = 12,
+    } = data;
     if (!channels || channels.length === 0) {
       self.postMessage({ type: "done", channels: [], avgVad: 0 });
       return;
@@ -94,10 +100,22 @@ self.onmessage = async (event) => {
     const inHeapIdx = inPtr >> 2;
     const outHeapIdx = outPtr >> 2;
 
+    const safeWet = Math.max(0.5, Math.min(1.0, Number(wetMix) || 0.88));
+    const safeDry = 1.0 - safeWet;
+    const minGainFloor = Math.pow(10, Math.min(-6, Math.max(-40, Number(floorDb) || -22)) / 20);
+    const sr = 48000;
+    const envAtk = Math.exp(-1 / Math.max(1, sr * 0.0015));
+    const fastRel = Math.exp(-1 / Math.max(1, sr * 0.002)); // fast 2 ms detector catches sudden consonant drops
+    const gainAtk = Math.exp(-1 / Math.max(1, sr * 0.002));
+    const gainRel = Math.exp(-1 / Math.max(1, sr * (Math.max(5, Math.min(30, Number(smoothMs) || 12)) / 1000))); // 10–15 ms smooth envelope
+
+    const drySq = new Float32Array(numChannels);
+    const wetSq = new Float32Array(numChannels);
+    const smoothGain = new Float32Array(numChannels);
+    smoothGain.fill(1.0);
+
     let vadSum = 0;
     let lastPct = -1;
-    let smoothVad = 0.5;
-    let frameGain = 1.0;
 
     for (let f = 0; f < frameCount; f++) {
       const offset = f * FRAME_SIZE;
@@ -119,28 +137,36 @@ self.onmessage = async (event) => {
         if (vad > maxFrameVad) maxFrameVad = vad;
 
         const denoised = mod.HEAPF32.subarray(outHeapIdx, outHeapIdx + validLen);
+        let dSq = drySq[c];
+        let wSq = wetSq[c];
+        let sg = smoothGain[c];
+
         for (let i = 0; i < validLen; i++) {
-          dst[offset + i] = denoised[i] / PCM_SCALE;
-        }
-      }
+          const dry = src[offset + i];
+          const wet = denoised[i] / PCM_SCALE;
 
-      // Adaptive frame smoothing: keep speech frames (vad >= 0.30) at exact unity 1.0,
-      // and smoothly settle residual hum/chatter on low-VAD frames (up to -1.5 dB, zero pumping).
-      const vadCoeff = maxFrameVad > smoothVad ? 0.65 : 0.25;
-      smoothVad = smoothVad * (1 - vadCoeff) + maxFrameVad * vadCoeff;
-      const targetGain = smoothVad >= 0.30 ? 1.0 : 0.84 + 0.16 * (smoothVad / 0.30);
-      const prevGain = frameGain;
-      frameGain = frameGain * 0.60 + targetGain * 0.40;
+          const ds = dry * dry;
+          const ws = wet * wet;
+          dSq = (ds > dSq ? envAtk : fastRel) * dSq + (1 - (ds > dSq ? envAtk : fastRel)) * ds;
+          wSq = (ws > wSq ? envAtk : fastRel) * wSq + (1 - (ws > wSq ? envAtk : fastRel)) * ws;
 
-      if (prevGain < 0.999 || frameGain < 0.999) {
-        const invLen = validLen > 1 ? 1 / (validLen - 1) : 0;
-        for (let c = 0; c < numChannels; c++) {
-          const dst = outputs[c];
-          for (let i = 0; i < validLen; i++) {
-            const g = prevGain + (frameGain - prevGain) * (i * invLen);
-            dst[offset + i] *= g;
-          }
+          const dryRms = Math.sqrt(dSq);
+          const wetRms = Math.sqrt(wSq);
+          const instGain = dryRms > 1e-5 ? Math.min(1.0, wetRms / dryRms) : 1.0;
+          const targetGain = Math.max(minGainFloor, instGain);
+          const gc = targetGain > sg ? gainAtk : gainRel;
+          sg = gc * sg + (1 - gc) * targetGain;
+
+          // Rescue fast/soft consonants (f, s, ch, k, kh) if RNNoise ducks faster than
+          // the 12 ms smoothing envelope or deeper than the -22 dB floor, then blend 88/12 wet/dry.
+          const lift = Math.min(1.0, Math.max(0.0, sg - instGain));
+          const lifted = wet + dry * lift;
+          dst[offset + i] = lifted * safeWet + dry * safeDry;
         }
+
+        drySq[c] = dSq;
+        wetSq[c] = wSq;
+        smoothGain[c] = sg;
       }
 
       vadSum += maxFrameVad;
