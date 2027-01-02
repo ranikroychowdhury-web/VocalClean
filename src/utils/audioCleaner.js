@@ -1244,18 +1244,84 @@ export function applyStudioDeEsser(
 }
 
 /**
- * Flagship Broadcast-Mastering Vocal Detail & Dynamics Chain (after RNNoise + 12ms lookahead gate, before Limiter):
+ * Adaptive Active-Speech Gain Compensation for Dual-Pass RNNoise:
+ * Matches the 75th-percentile 25 ms active-speech block RMS of `targetBuffer`
+ * smoothly back toward `refBuffer`, clamped to [-maxCutDb, +maxBoostDb] and
+ * safely capped below `peakLimit` so zero clipping occurs.
+ */
+export function applyAdaptiveSpeechGainCompensation(
+  refBuffer,
+  targetBuffer,
+  { maxBoostDb = 3.0, maxCutDb = 3.0, peakLimit = 0.96 } = {}
+) {
+  if (!refBuffer || !targetBuffer || targetBuffer.length === 0) {
+    return { appliedDb: 0 };
+  }
+  const activeRms75 = (buf) => {
+    const ch0 = buf.getChannelData(0);
+    const block = Math.max(64, Math.floor(buf.sampleRate * 0.025));
+    const total = Math.floor(ch0.length / block);
+    if (total === 0) return 0;
+    const vals = [];
+    const stride = Math.max(1, Math.floor(block / 32));
+    for (let b = 0; b < total; b++) {
+      const start = b * block;
+      let sum = 0;
+      let cnt = 0;
+      for (let i = start; i < start + block && i < ch0.length; i += stride) {
+        sum += ch0[i] * ch0[i];
+        cnt++;
+      }
+      const r = Math.sqrt(sum / Math.max(1, cnt));
+      if (r > 1e-4) vals.push(r);
+    }
+    if (vals.length === 0) return 0;
+    vals.sort((a, b) => a - b);
+    return vals[Math.floor(vals.length * 0.75)];
+  };
+
+  const refR = activeRms75(refBuffer);
+  const tgtR = activeRms75(targetBuffer);
+  if (refR <= 1e-5 || tgtR <= 1e-5) return { appliedDb: 0 };
+
+  let gainDb = Math.max(-maxCutDb, Math.min(maxBoostDb, linearToDb(refR / tgtR)));
+  if (Math.abs(gainDb) < 0.15) return { appliedDb: 0 };
+
+  let peak = 0;
+  for (let c = 0; c < targetBuffer.numberOfChannels; c++) {
+    const d = targetBuffer.getChannelData(c);
+    for (let i = 0; i < d.length; i++) {
+      const a = Math.abs(d[i]);
+      if (a > peak) peak = a;
+    }
+  }
+  let g = Math.pow(10, gainDb / 20);
+  if (peak > 1e-5 && peak * g > peakLimit) {
+    g = peakLimit / peak;
+    gainDb = linearToDb(g);
+  }
+  if (Math.abs(gainDb) < 0.15) return { appliedDb: 0 };
+
+  for (let c = 0; c < targetBuffer.numberOfChannels; c++) {
+    const d = targetBuffer.getChannelData(c);
+    for (let i = 0; i < d.length; i++) d[i] *= g;
+  }
+  return { appliedDb: gainDb };
+}
+
+/**
+ * Peak-Level Main Vocal Enhancement & Broadcast Dynamics Chain (after Dual-Pass RNNoise, NO Gate, before Limiter):
  * Scaled around default 80% inside "Studio Narration (Zero Noise)" (1.0x nominal at 80%):
- * - Dynamic De-Mud: up to -2.5 dB @ 260–350 Hz (302 Hz center, Q = 1.6) when boxy energy builds up
- * - Subtle Even-Harmonic Exciter: ~12% blend (10–14%) in 2.5–9 kHz band (DC-blocked asymmetric tanh)
+ * - Dynamic De-Mud: up to -2.8 dB @ 250–350 Hz (296 Hz center, Q = 1.48)
+ * - Harmonic Exciter / Studio Sheen: ~13.5% blend (12–15%) even-harmonic in 2.5–9 kHz (DC-blocked)
  * - Tone Sculpting EQ:
- *     * Warm Chest Body: +2.0 dB wide bell @ 175 Hz (160–190 Hz, Q = 0.72)
- *     * Presence & Articulation: +2.6 dB wide bell @ 3.3 kHz (3.0–3.6 kHz, Q = 0.7)
+ *     * Full Chest Warmth: +2.0 dB wide bell @ 175 Hz (160–190 Hz, Q = 0.72)
+ *     * Forward Presence & Clarity: +2.8 dB wide bell @ 3.3 kHz (3.0–3.6 kHz, Q = 0.7)
  *     * Studio Air Shelf: +1.8 dB high shelf @ 10 kHz
  * - Smart De-Esser: 4.8–8.2 kHz dynamic attenuation (up to 5.5 dB) strictly on harsh 's'/'sh' peaks
- * - Dual-Stage Broadcast Compression:
- *     * Gentle Opto Leveler: 2.2:1 ratio, 18 ms attack, 170 ms release, soft knee
- *     * Fast Peak Tamer:     3.8:1 ratio, 5 ms attack, 65 ms release, soft knee
+ * - Dual-Stage Vocal Compression:
+ *     * Smooth Opto Leveler: 2.4:1 ratio, 15 ms attack, 160 ms release, soft knee
+ *     * Fast Peak Control:   4:1 ratio, 5 ms attack, 60 ms release, soft knee
  */
 export async function applyStudioVocalEnhancerOffline(
   audioBuffer,
@@ -1273,15 +1339,15 @@ export async function applyStudioVocalEnhancerOffline(
   const numChannels = audioBuffer.numberOfChannels;
   const numSamples = audioBuffer.length;
 
-  // Stage A: Dynamic De-Mud (260–350 Hz, 302 Hz center, up to -2.5 dB)
-  // + Subtle Even-Harmonic Exciter (~12% blend in 2.5–9 kHz band, DC-blocked)
+  // Stage A: Dynamic De-Mud (250–350 Hz, 296 Hz center, up to -2.8 dB)
+  // + Harmonic Exciter / Studio Sheen (~13.5% blend in 2.5–9 kHz band, DC-blocked even harmonics)
   const channels = Array.from({ length: numChannels }, (_, c) =>
     new Float32Array(audioBuffer.getChannelData(c))
   );
 
-  // Dynamic 302 Hz (260–350 Hz) boxy-room detector & constant-Q subtraction
-  const mudOmega = (2 * Math.PI * 302) / sr;
-  const mudAlpha = Math.sin(mudOmega) / (2 * 1.6);
+  // Geometric center of 250–350 Hz: sqrt(250 * 350) ≈ 296 Hz, Q ≈ 1.48
+  const mudOmega = (2 * Math.PI * 296) / sr;
+  const mudAlpha = Math.sin(mudOmega) / (2 * 1.48);
   const mudA0 = 1 + mudAlpha;
   const mB0 = mudAlpha / mudA0;
   const mB2 = -mudAlpha / mudA0;
@@ -1297,12 +1363,12 @@ export async function applyStudioVocalEnhancerOffline(
   const eA1 = (-2 * Math.cos(excOmega)) / excA0;
   const eA2 = (1 - excAlpha) / excA0;
 
-  const dynamicMudMaxMix = 1 - Math.pow(10, -(2.5 * Math.min(1.2, scale)) / 20); // up to -2.5 dB dynamic cut
-  const excMix = 0.12 * Math.min(1.16, scale); // ~12% blend (10–14% range)
+  const dynamicMudMaxMix = 1 - Math.pow(10, -(2.8 * Math.min(1.18, scale)) / 20); // up to -2.8 dB dynamic cut
+  const excMix = 0.135 * Math.min(1.12, scale); // ~13.5% blend (12–15% range)
   const bias = 0.35;
   const drive = 1.8;
   const biasOut = Math.tanh(bias);
-  const slopeNorm = drive * (1 - biasOut * biasOut); // exact unity small-signal slope => pure even harmonics
+  const slopeNorm = drive * (1 - biasOut * biasOut);
 
   const envAtk = Math.exp(-1 / Math.max(1, sr * 0.006));
   const envRel = Math.exp(-1 / Math.max(1, sr * 0.05));
@@ -1370,7 +1436,7 @@ export async function applyStudioVocalEnhancerOffline(
     }
   }
 
-  // Stage B: Tone Sculpting EQ (Warmth 175Hz +2.0dB, Presence 3.3kHz +2.6dB, Air 10kHz +1.8dB)
+  // Stage B: Tone Sculpting EQ (Warmth 175Hz +2.0dB, Presence 3.3kHz +2.8dB, Air 10kHz +1.8dB)
   const eqCtx = new OfflineCtx(numChannels, numSamples, sr);
   const preEqBuf = eqCtx.createBuffer(numChannels, numSamples, sr);
   for (let c = 0; c < numChannels; c++) {
@@ -1379,19 +1445,19 @@ export async function applyStudioVocalEnhancerOffline(
   const eqSrc = eqCtx.createBufferSource();
   eqSrc.buffer = preEqBuf;
 
-  // Warm Chest Body: +2.0 dB wide bell @ 175 Hz (160–190 Hz)
+  // Full Chest Warmth: +2.0 dB wide bell @ 175 Hz (160–190 Hz)
   const warmth = eqCtx.createBiquadFilter();
   warmth.type = "peaking";
   warmth.frequency.value = 175;
   warmth.Q.value = 0.72;
   warmth.gain.value = 2.0 * scale;
 
-  // Presence & Articulation: +2.6 dB wide bell @ 3.3 kHz (3.0–3.6 kHz)
+  // Forward Presence & Clarity: +2.8 dB wide bell @ 3.3 kHz (3.0–3.6 kHz)
   const presence = eqCtx.createBiquadFilter();
   presence.type = "peaking";
   presence.frequency.value = 3300;
   presence.Q.value = 0.7;
-  presence.gain.value = 2.6 * scale;
+  presence.gain.value = 2.8 * scale;
 
   // Studio Air Shelf: +1.8 dB high shelf @ 10 kHz
   const air = eqCtx.createBiquadFilter();
@@ -1419,7 +1485,7 @@ export async function applyStudioVocalEnhancerOffline(
     releaseMs: 22,
   });
 
-  // Stage D: Dual-Stage Broadcast Compression (Opto 2.2:1 18/170ms -> Peak 3.8:1 5/65ms)
+  // Stage D: Dual-Stage Vocal Compression (Opto 2.4:1 15/160ms -> Peak 4:1 5/60ms)
   const dynCtx = new OfflineCtx(numChannels, numSamples, sr);
   const preDynBuf = dynCtx.createBuffer(numChannels, numSamples, sr);
   for (let c = 0; c < numChannels; c++) {
@@ -1430,17 +1496,17 @@ export async function applyStudioVocalEnhancerOffline(
 
   const optoLeveler = dynCtx.createDynamicsCompressor();
   optoLeveler.threshold.value = -22;
-  optoLeveler.ratio.value = 1 + 1.2 * Math.min(1.25, scale); // 2.2:1 at default 80%
+  optoLeveler.ratio.value = 1 + 1.4 * Math.min(1.25, scale); // 2.4:1 at default 80%
   optoLeveler.knee.value = 24;
-  optoLeveler.attack.value = 0.018; // 18 ms
-  optoLeveler.release.value = 0.17; // 170 ms
+  optoLeveler.attack.value = 0.015; // 15 ms
+  optoLeveler.release.value = 0.16; // 160 ms
 
   const peakTamer = dynCtx.createDynamicsCompressor();
   peakTamer.threshold.value = -14;
-  peakTamer.ratio.value = 1 + 2.8 * Math.min(1.2, scale); // 3.8:1 at default 80%
+  peakTamer.ratio.value = 1 + 3.0 * Math.min(1.2, scale); // 4:1 at default 80%
   peakTamer.knee.value = 12;
   peakTamer.attack.value = 0.005; // 5 ms
-  peakTamer.release.value = 0.065; // 65 ms
+  peakTamer.release.value = 0.06; // 60 ms
 
   dynSrc.connect(optoLeveler);
   optoLeveler.connect(peakTamer);
@@ -2858,8 +2924,9 @@ export async function findQuietestWindowAsync(
  */
 export const STUDIO_ZERO_NOISE_NR = Object.freeze({
   enabled: true,
-  engine: "rnnoise-wasm",
-  preHighpassHz: 80, // 80 Hz 18 dB/oct sub-rumble filter before RNNoise AI
+  engine: "rnnoise-wasm-dual",
+  rnnoisePasses: 2, // Dual-pass RNNoise AI neural denoiser (48 kHz WASM + adaptive frame smoothing)
+  preHighpassHz: 85, // 85 Hz 18 dB/oct sub-rumble filter before AI processing
   preHighpassSlopeDb: 18,
   reductionPercent: 95,
   reduceByDb: 30,
@@ -2879,10 +2946,11 @@ export const STUDIO_ZERO_NOISE_NR = Object.freeze({
   bgVoiceThresholdDb: -8.0,
   bgVoiceEndHz: 3800,
   echoEnabled: true,
-  echoStrength: 50,
+  echoStrength: 55,
   reverbEnabled: true,
-  reverbStrength: 50,
-  // Zero-cut lookahead soft noise gate (-50 dB, 3:1, 12ms lookahead, 3/130/200ms + cosine fade-out)
+  reverbStrength: 55,
+  // Noise Gate COMPLETELY REMOVED from active chain (visible OFF in rack for manual use)
+  gateEnabled: false,
   gateLookaheadMs: 12,
   gateThresholdDb: -50,
   gateRatio: 3.0,
@@ -2891,7 +2959,7 @@ export const STUDIO_ZERO_NOISE_NR = Object.freeze({
   gateHoldMs: 130,
   gateReleaseMs: 200,
   gateFadeOutMs: 10,
-  // Fallback-only aggressive gate constants
+  // Fallback-only constants
   fallbackGateMarginDb: 6.0,
   fallbackGateMinThreshDb: -36,
   fallbackGateMaxThreshDb: -32,
@@ -2903,20 +2971,20 @@ export const STUDIO_ZERO_NOISE_NR = Object.freeze({
   // Smart De-Esser (4.8–8.2 kHz, up to 5.5 dB strictly on harsh 's'/'sh' peaks)
   deEsserCenterHz: 6274,
   deEsserCutDb: 5.5,
-  // Flagship Broadcast Vocal Detail + Dual-Stage Dynamics + -14.0 LUFS / -1.0 dBTP limiter
+  // Peak Main Vocal Enhancement + Dual-Stage Dynamics + -14.0 LUFS / -1.0 dBTP limiter
   studioEnhanceEnabled: true,
   studioEnhanceStrength: 80,
   eqWarmthDb: 2.0,
-  eqDeMudDb: -2.5,
-  eqPresenceDb: 2.6,
+  eqDeMudDb: -2.8,
+  eqPresenceDb: 2.8,
   eqAirDb: 1.8,
-  exciterBlendPct: 12,
-  compRatio: 2.2,
-  compAttackMs: 18,
-  compReleaseMs: 170,
-  peakCompRatio: 3.8,
+  exciterBlendPct: 13.5,
+  compRatio: 2.4,
+  compAttackMs: 15,
+  compReleaseMs: 160,
+  peakCompRatio: 4.0,
   peakCompAttackMs: 5,
-  peakCompReleaseMs: 65,
+  peakCompReleaseMs: 60,
   targetLufs: -14.0,
   ceilingDb: -1.0,
 });
@@ -2926,31 +2994,31 @@ export function createStudioZeroNoiseRack() {
     {
       id: "highpass",
       name: "High-Pass / Low-Cut",
-      desc: "80 Hz 18 dB/oct sub-rumble filter before RNNoise AI",
+      desc: "85 Hz 18 dB/oct sub-rumble filter before Dual-Pass RNNoise AI",
       enabled: true,
       expanded: false,
-      params: { frequency: 80, slope24: true },
+      params: { frequency: 85, slope24: true },
     },
     {
       id: "humnotch",
       name: "Fan Hum Notch (50/100/120 Hz)",
-      desc: "Optional narrow cuts (bypassed in RNNoise AI mode)",
+      desc: "Optional narrow cuts (bypassed in Dual-Pass RNNoise AI mode)",
       enabled: false,
       expanded: false,
       params: { q: 10 },
     },
     {
       id: "noisegate",
-      name: "Lookahead Soft Gate (3:1)",
-      desc: "-50 dB • 12ms lookahead • 3ms atk / 130ms hold / 200ms rel",
-      enabled: true,
+      name: "Soft Noise Gate (OFF)",
+      desc: "OFF by default (pure AI isolation, zero gate clipping)",
+      enabled: false,
       expanded: false,
       params: { threshold: -50 },
     },
     {
       id: "eq",
       name: "Parametric EQ (3-Band)",
-      desc: "De-Mud 302Hz (-2.5dB dyn) • Warmth 175Hz (+2dB) • Presence 3.3kHz (+2.6dB) • Air 10kHz (+1.8dB)",
+      desc: "De-Mud 296Hz (-2.8dB dyn) • Warmth 175Hz (+2dB) • Presence 3.3kHz (+2.8dB) • Air 10kHz (+1.8dB)",
       enabled: true,
       expanded: false,
       params: {
@@ -2958,7 +3026,7 @@ export function createStudioZeroNoiseRack() {
         lowGain: 2.0,
         midFreq: 3300,
         midQ: 0.7,
-        midGain: 2.6,
+        midGain: 2.8,
         highGain: 1.8,
       },
     },
@@ -2973,12 +3041,12 @@ export function createStudioZeroNoiseRack() {
     {
       id: "compressor",
       name: "Dynamics / Compressor",
-      desc: "Dual-stage: Opto 2.2:1 (18/170ms) + Peak 3.8:1 (5/65ms)",
+      desc: "Dual-stage: Opto 2.4:1 (15/160ms) + Peak 4:1 (5/60ms)",
       enabled: true,
       expanded: false,
       params: {
         threshold: -22,
-        ratio: 2.2,
+        ratio: 2.4,
         makeupGain: 1.0,
       },
     },
